@@ -4,7 +4,9 @@ import type { FinerraData } from '../engine/types';
 import { SyncConflictError } from './conflictGuard';
 import {
   clearPersistedFileHandle,
+  DiskWriteVerificationError,
   extractDroppedJsonInput,
+  FilePermissionError,
   formatFinerraFileError,
   inspectPersistedHandleState,
   loadPersistedFileHandle,
@@ -427,5 +429,116 @@ describe('fileSystem adapter', () => {
     expect(formatFinerraFileError(new Error('File is too large (maximum size is 10 MB).'))).toContain(
       '10 MB',
     );
+  });
+
+  it('aborts write on mid-write raw baseline change and fails closed on unreadable disk', async () => {
+    const initial = makeTestData(2, '2026-12-22T09:00:00.000Z');
+    const baselineRaw = `${JSON.stringify(initial, null, 2)}\n`;
+    const nextData: FinerraData = {
+      ...initial,
+      meta: { ...initial.meta, revision: 3, updatedAt: '2026-12-22T10:00:00.000Z' },
+    };
+
+    // Case 1: Content modified externally AFTER createWritable() opens and write() stages, before close()
+    let diskContent = baselineRaw;
+    const externalRaw = `${JSON.stringify({ ...initial, meta: { ...initial.meta, revision: 2, updatedAt: '2026-12-22T09:00:00.000Z' }, externalNote: 'race' }, null, 2)}\n`;
+    const abort = vi.fn(async () => {});
+    const close = vi.fn(async () => {});
+    const write = vi.fn(async () => {
+      diskContent = externalRaw;
+    });
+    const racingHandle: FileHandleLike = {
+      kind: 'file',
+      name: 'finance-data.json',
+      async getFile() {
+        return new File([diskContent], 'finance-data.json', {
+          type: 'application/json',
+          lastModified: 1_700_000_000_000,
+        });
+      },
+      createWritable: vi.fn(async () => ({ write, close, abort })),
+      queryPermission: vi.fn(async () => 'granted' as const),
+      requestPermission: vi.fn(async () => 'granted' as const),
+    };
+
+    await expect(
+      writeFinerraDataWithConflictGuard({
+        handle: racingHandle,
+        data: nextData,
+        expectedMeta: initial.meta,
+        expectedRaw: baselineRaw,
+      }),
+    ).rejects.toMatchObject({ name: 'SyncConflictError', reason: 'content_changed' });
+    expect(close).not.toHaveBeenCalled();
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(diskContent).toBe(externalRaw);
+
+    // Case 2: Unreadable/corrupted external disk aborts BEFORE opening createWritable
+    const corruptHandle = createMockFileHandle({ initialContent: '{truncated' });
+    await expect(
+      writeFinerraDataWithConflictGuard({
+        handle: corruptHandle.handle,
+        data: nextData,
+        expectedMeta: initial.meta,
+        expectedRaw: baselineRaw,
+      }),
+    ).rejects.toMatchObject({ name: 'SyncConflictError', reason: 'unreadable_disk' });
+    expect(corruptHandle.createWritable).not.toHaveBeenCalled();
+  });
+
+  it('throws DiskWriteVerificationError when disk readback does not match written bytes', async () => {
+    const initial = makeTestData(1);
+    const baselineRaw = `${JSON.stringify(initial, null, 2)}\n`;
+    let diskContent = baselineRaw;
+    const handle: FileHandleLike = {
+      kind: 'file',
+      name: 'finance-data.json',
+      async getFile() {
+        return new File([diskContent], 'finance-data.json', {
+          type: 'application/json',
+          lastModified: 1_700_000_000_000,
+        });
+      },
+      createWritable: vi.fn(async () => ({
+        async write() {},
+        async close() {
+          // Simulate silent truncation / stale readback on disk
+          diskContent = '{"partial":true}';
+        },
+        async abort() {},
+      })),
+      queryPermission: vi.fn(async () => 'granted' as const),
+    };
+
+    await expect(
+      writeFinerraDataWithConflictGuard({
+        handle,
+        data: { ...initial, meta: { ...initial.meta, revision: 2 } },
+        expectedMeta: initial.meta,
+        expectedRaw: baselineRaw,
+      }),
+    ).rejects.toBeInstanceOf(DiskWriteVerificationError);
+  });
+
+  it('never prompts for permission during background saves and throws FilePermissionError', async () => {
+    const initial = makeTestData(1);
+    const mock = createMockFileHandle({
+      initialContent: `${JSON.stringify(initial, null, 2)}\n`,
+      permission: 'prompt',
+      requestResult: 'granted',
+    });
+
+    await expect(
+      writeFinerraDataWithConflictGuard({
+        handle: mock.handle,
+        data: { ...initial, meta: { ...initial.meta, revision: 2 } },
+        expectedMeta: initial.meta,
+        expectedRaw: mock.getContent(),
+        requestPermission: false,
+      }),
+    ).rejects.toBeInstanceOf(FilePermissionError);
+
+    expect(mock.requestPermission).not.toHaveBeenCalled();
+    expect(mock.createWritable).not.toHaveBeenCalled();
   });
 });

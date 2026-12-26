@@ -144,91 +144,95 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const deltaPositive = summary.momDelta !== null && summary.momDelta >= 0;
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
-      <div>
-        <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
-          {t.nav.overview}
-        </h1>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
+            {t.nav.overview}
+          </h1>
+        </div>
+
+        {/* 3 KPI Cards */}
+        <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.totalWealth}</h2>
+              {summary.momPercent !== null ? (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    momPositive
+                      ? 'bg-badge-up-bg text-badge-up-ink'
+                      : 'bg-badge-down-bg text-badge-down-ink'
+                  }`}
+                >
+                  <PrivacyValue>{formatSignedPercent(summary.momPercent, 1, lang)}</PrivacyValue>{' '}
+                  {t.overview.momSuffix}
+                </span>
+              ) : (
+                <span className="text-[11px] font-medium text-ink-muted tabular-nums">—</span>
+              )}
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px]">
+              <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
+              {t.overview.asOf(formatShortDate(summary.asOfDate, lang))}
+            </p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.monthlyGrowth}</h2>
+            </div>
+            <p
+              className={`mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px] ${
+                summary.momDelta === null
+                  ? 'text-ink-primary'
+                  : deltaPositive
+                    ? 'text-delta-up'
+                    : 'text-delta-down'
+              }`}
+            >
+              <PrivacyValue>
+                {summary.momDelta === null
+                  ? '—'
+                  : formatSignedCurrency(summary.momDelta, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">
+              {summary.momDelta === null ? t.overview.noPriorMonth : t.overview.vsPriorMonth}
+            </p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.activeSelfDebt}</h2>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted tabular-nums">
+                <span
+                  className="h-2 w-2 rounded-full bg-debt-walnut"
+                  aria-hidden="true"
+                />
+                {t.overview.itemCount(debtTotals.activeCount)}
+              </span>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px]">
+              <PrivacyValue>
+                {formatCurrency(debtTotals.remainingSelfDebt, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">
+              {t.overview.monthlyBurn} ·{' '}
+              <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
+                {formatCompactCurrency(debtTotals.monthlyBurn, currency, lang)}
+                {t.common.perMonth}
+              </PrivacyValue>
+            </p>
+          </div>
+        </section>
       </div>
 
-      {/* 3 KPI Cards */}
-      <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.totalWealth}</h2>
-            {summary.momPercent !== null ? (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  momPositive
-                    ? 'bg-badge-up-bg text-badge-up-ink'
-                    : 'bg-badge-down-bg text-badge-down-ink'
-                }`}
-              >
-                <PrivacyValue>{formatSignedPercent(summary.momPercent, 1, lang)}</PrivacyValue>{' '}
-                {t.overview.momSuffix}
-              </span>
-            ) : (
-              <span className="text-[11px] font-medium text-ink-muted tabular-nums">—</span>
-            )}
-          </div>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
-            <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            {t.overview.asOf(formatShortDate(summary.asOfDate, lang))}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.monthlyGrowth}</h2>
-          <p
-            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
-              summary.momDelta === null
-                ? 'text-ink-primary'
-                : deltaPositive
-                  ? 'text-delta-up'
-                  : 'text-delta-down'
-            }`}
-          >
-            <PrivacyValue>
-              {summary.momDelta === null
-                ? '—'
-                : formatSignedCurrency(summary.momDelta, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">
-            {summary.momDelta === null ? t.overview.noPriorMonth : t.overview.vsPriorMonth}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.activeSelfDebt}</h2>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted tabular-nums">
-              <span
-                className="h-2 w-2 rounded-full bg-debt-walnut"
-                aria-hidden="true"
-              />
-              {t.overview.itemCount(debtTotals.activeCount)}
-            </span>
-          </div>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
-            <PrivacyValue>
-              {formatCurrency(debtTotals.remainingSelfDebt, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">
-            {t.overview.monthlyBurn} ·{' '}
-            <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
-              {formatCompactCurrency(debtTotals.monthlyBurn, currency, lang)}
-              {t.common.perMonth}
-            </PrivacyValue>
-          </p>
-        </div>
-      </section>
-
       {/* Total Wealth Single-Line Chart */}
-      <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+      <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
@@ -332,9 +336,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       {/* Bottom 2-Column Preview Grid */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Accounts by liquidity */}
-        <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+        <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div className="flex items-center justify-between gap-2 pb-4">
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.overview.accountsByLiquidity}
@@ -419,7 +423,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </section>
 
         {/* Self-debt preview */}
-        <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+        <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div className="flex items-center justify-between gap-2 pb-4">
             <div>
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">

@@ -234,15 +234,101 @@ export const InsightsPage: React.FC = () => {
   }, [wealthSeries]);
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
-      {/* Page-level Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        {/* Page-level Heading */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.insights.title}
           </h1>
-          <p className="mt-0.5 text-[12px] text-ink-muted">{t.insights.subtitle}</p>
+          <p className="text-[12px] text-ink-muted">{t.insights.subtitle}</p>
         </div>
+
+        {/* 3 KPI Cards */}
+        <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.insights.periodGrowth}</h2>
+              {periodStats.periodPercent !== null ? (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    periodStats.periodPercent >= 0
+                      ? 'bg-badge-up-bg text-badge-up-ink'
+                      : 'bg-badge-down-bg text-badge-down-ink'
+                  }`}
+                >
+                  <PrivacyValue>
+                    {formatSignedPercent(periodStats.periodPercent, 1, lang)}
+                  </PrivacyValue>
+                </span>
+              ) : null}
+            </div>
+            <p
+              className={`mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px] ${
+                periodStats.periodGrowth === null
+                  ? 'text-ink-primary'
+                  : periodStats.periodGrowth >= 0
+                    ? 'text-delta-up'
+                    : 'text-delta-down'
+              }`}
+            >
+              <PrivacyValue>
+                {periodStats.periodGrowth === null
+                  ? '—'
+                  : formatSignedCurrency(periodStats.periodGrowth, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">
+              {wealthSeries.length >= 2
+                ? `${formatYearMonthShort(wealthSeries[0]!.month, lang)} – ${formatYearMonthShort(wealthSeries[wealthSeries.length - 1]!.month, lang)}`
+                : t.insights.needTwoMonths}
+            </p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">
+                {t.insights.avgMonthlyGrowth}
+              </h2>
+            </div>
+            <p
+              className={`mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px] ${
+                periodStats.avgMonthlyGrowth === null
+                  ? 'text-ink-primary'
+                  : periodStats.avgMonthlyGrowth >= 0
+                    ? 'text-delta-up'
+                    : 'text-delta-down'
+              }`}
+            >
+              <PrivacyValue>
+                {periodStats.avgMonthlyGrowth === null
+                  ? '—'
+                  : formatSignedCurrency(periodStats.avgMonthlyGrowth, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">
+              {t.insights.acrossWindow(insightsRange)}
+            </p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">
+                {t.insights.currentMonthlyBurn}
+              </h2>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px]">
+              <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
+              {t.insights.thirtyDayActiveCount(debtTotals.activeCount)}
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {/* Range Filter Row */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <RangePills
           value={insightsRange}
           onChange={setInsightsRange}
@@ -250,87 +336,9 @@ export const InsightsPage: React.FC = () => {
         />
       </div>
 
-      {/* 3 KPI Cards */}
-      <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">{t.insights.periodGrowth}</h2>
-            {periodStats.periodPercent !== null ? (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  periodStats.periodPercent >= 0
-                    ? 'bg-badge-up-bg text-badge-up-ink'
-                    : 'bg-badge-down-bg text-badge-down-ink'
-                }`}
-              >
-                <PrivacyValue>
-                  {formatSignedPercent(periodStats.periodPercent, 1, lang)}
-                </PrivacyValue>
-              </span>
-            ) : null}
-          </div>
-          <p
-            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
-              periodStats.periodGrowth === null
-                ? 'text-ink-primary'
-                : periodStats.periodGrowth >= 0
-                  ? 'text-delta-up'
-                  : 'text-delta-down'
-            }`}
-          >
-            <PrivacyValue>
-              {periodStats.periodGrowth === null
-                ? '—'
-                : formatSignedCurrency(periodStats.periodGrowth, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">
-            {wealthSeries.length >= 2
-              ? `${formatYearMonthShort(wealthSeries[0]!.month, lang)} – ${formatYearMonthShort(wealthSeries[wealthSeries.length - 1]!.month, lang)}`
-              : t.insights.needTwoMonths}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">
-            {t.insights.avgMonthlyGrowth}
-          </h2>
-          <p
-            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
-              periodStats.avgMonthlyGrowth === null
-                ? 'text-ink-primary'
-                : periodStats.avgMonthlyGrowth >= 0
-                  ? 'text-delta-up'
-                  : 'text-delta-down'
-            }`}
-          >
-            <PrivacyValue>
-              {periodStats.avgMonthlyGrowth === null
-                ? '—'
-                : formatSignedCurrency(periodStats.avgMonthlyGrowth, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">
-            {t.insights.acrossWindow(insightsRange)}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">
-            {t.insights.currentMonthlyBurn}
-          </h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-debt-walnut tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
-            <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            {t.insights.thirtyDayActiveCount(debtTotals.activeCount)}
-          </p>
-        </div>
-      </section>
-
       {/* Wealth Row: 4-line Wealth journey + Standalone Monthly wealth growth */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
@@ -482,7 +490,7 @@ export const InsightsPage: React.FC = () => {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyWealthGrowth}
@@ -547,8 +555,8 @@ export const InsightsPage: React.FC = () => {
       </div>
 
       {/* Self-Debt Trends Row: Two Separate Cards */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyBurnTrend}
@@ -619,7 +627,7 @@ export const InsightsPage: React.FC = () => {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.activeSelfDebtItems}

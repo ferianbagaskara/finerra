@@ -1,11 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Download,
   FilePlus,
   FileText,
   FileUp,
   Lock,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import {
@@ -28,7 +30,13 @@ import { SettingsPopover } from './SettingsPopover';
 export const ConnectionGate: React.FC = () => {
   const { lang, t } = useI18n();
   const storageMode = useFinerraStore((s) => s.storageMode);
+  const isSwitchingDocument = useFinerraStore((s) => s.isSwitchingDocument);
   const recentFile = useFinerraStore((s) => s.recentFile);
+  const fileName = useFinerraStore((s) => s.fileName);
+  const fileHandle = useFinerraStore((s) => s.fileHandle);
+  const fileConnectionStatus = useFinerraStore((s) => s.fileConnectionStatus);
+  const isDirty = useFinerraStore((s) => s.isDirty);
+  const diskWriteError = useFinerraStore((s) => s.diskWriteError);
   const bootNotice = useFinerraStore((s) => s.bootNotice);
   const dismissBootNotice = useFinerraStore((s) => s.dismissBootNotice);
   const preservedIncompatibleData = useFinerraStore((s) => s.preservedIncompatibleData);
@@ -40,34 +48,70 @@ export const ConnectionGate: React.FC = () => {
   );
 
   const continueWithRecentFile = useFinerraStore((s) => s.continueWithRecentFile);
+  const resumeCurrentDocument = useFinerraStore((s) => s.resumeCurrentDocument);
+  const retryDiskSave = useFinerraStore((s) => s.retryDiskSave);
+  const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
   const openLocalFile = useFinerraStore((s) => s.openLocalFile);
   const openDroppedFile = useFinerraStore((s) => s.openDroppedFile);
   const createNewFile = useFinerraStore((s) => s.createNewFile);
   const pushToast = useFinerraStore((s) => s.pushToast);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const dragDepthRef = useRef(0);
 
   const [isDragOver, setIsDragOver] = useState(false);
-  const [busyAction, setBusyAction] = useState<'recent' | 'open' | 'create' | null>(null);
+  const [busyAction, setBusyAction] = useState<'recent' | 'open' | 'create' | 'retry' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [newFileCurrency, setNewFileCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
 
-  const hasRecent = recentFile !== null;
+  useEffect(() => {
+    if (isSwitchingDocument) {
+      headingRef.current?.focus();
+    }
+  }, [isSwitchingDocument]);
+
+  const hasRecent = !isSwitchingDocument && recentFile !== null;
   const formattedLastOpened = recentFile
     ? formatLastOpened(recentFile.lastOpenedAt, lang)
     : null;
   const storageLabel =
-    recentFile?.source === 'file_handle' ? t.gate.localFile : t.gate.browserWorkingCopy;
+    recentFile?.source === 'file_handle'
+      ? fileConnectionStatus === 'needs_permission'
+        ? `${t.gate.localFile} · ${t.gate.permissionNeeded}`
+        : t.gate.localFile
+      : recentFile?.isDirty
+        ? `${t.gate.browserWorkingCopy} · ${t.gate.unsavedChanges}`
+        : t.gate.browserWorkingCopy;
   const recentMetaLine = formattedLastOpened
     ? t.gate.lastOpened(formattedLastOpened, storageLabel)
     : storageLabel;
+
+  const currentFileStatusLine = (() => {
+    if (diskWriteError) return t.filePill.saveErrorSubtitle;
+    if (fileConnectionStatus === 'connected' && !isDirty) return t.filePill.savedToDiskSubtitle;
+    if (fileConnectionStatus === 'needs_permission') return t.filePill.permissionNeededSubtitle;
+    if (isDirty) return t.filePill.unsavedSubtitle;
+    return t.filePill.localDraftSubtitle;
+  })();
 
   const handleContinueRecent = async () => {
     setErrorMessage(null);
     setBusyAction('recent');
     try {
       await continueWithRecentFile();
+    } catch (err) {
+      setErrorMessage(formatFinerraFileError(err, lang));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRetryDiskSave = async () => {
+    setErrorMessage(null);
+    setBusyAction('retry');
+    try {
+      await retryDiskSave();
     } catch (err) {
       setErrorMessage(formatFinerraFileError(err, lang));
     } finally {
@@ -88,6 +132,11 @@ export const ConnectionGate: React.FC = () => {
       }
       return;
     }
+    fileInputRef.current?.click();
+  };
+
+  const handleImportBrowserCopy = () => {
+    setErrorMessage(null);
     fileInputRef.current?.click();
   };
 
@@ -119,6 +168,15 @@ export const ConnectionGate: React.FC = () => {
     }
   };
 
+  const handleDownloadBackup = () => {
+    setErrorMessage(null);
+    try {
+      exportJsonBackup();
+    } catch (err) {
+      setErrorMessage(formatFinerraFileError(err, lang));
+    }
+  };
+
   const handleDownloadExampleData = () => {
     setErrorMessage(null);
     try {
@@ -131,20 +189,20 @@ export const ConnectionGate: React.FC = () => {
     }
   };
 
-  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragEnter = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     dragDepthRef.current += 1;
     setIsDragOver(true);
   };
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'copy';
   };
 
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
@@ -153,7 +211,7 @@ export const ConnectionGate: React.FC = () => {
     }
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = async (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     dragDepthRef.current = 0;
@@ -179,12 +237,13 @@ export const ConnectionGate: React.FC = () => {
   };
 
   const isBusy = busyAction !== null;
+  const openIsPrimary = !isSwitchingDocument && !hasRecent;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
       {/* Minimal Top Header */}
       <header className="w-full">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 py-4 md:px-6">
+        <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-3 px-4 py-4 min-[960px]:min-h-[82px] min-[960px]:px-6">
           <FinerraLogo markSize={24} />
           <div className="flex items-center">
             <SettingsPopover showCurrency={false} />
@@ -192,25 +251,47 @@ export const ConnectionGate: React.FC = () => {
         </div>
       </header>
 
-      {/* Centered Document Gate */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 md:py-12">
+      {/* Centered 560px Welcome / Switch Card */}
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-6 min-[960px]:py-12">
         <section
           aria-labelledby="connection-gate-title"
-          className="w-full max-w-[680px] rounded-2xl border border-border-hairline bg-surface p-6 md:rounded-3xl md:p-8"
+          onDragEnter={handleDragEnter}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => void handleDrop(e)}
+          className={`w-full max-w-[560px] rounded-2xl border bg-surface p-5 transition-colors min-[960px]:rounded-3xl min-[960px]:p-8 ${
+            isDragOver ? 'border-dashed border-ink-slate bg-elevated' : 'border-border-hairline'
+          }`}
         >
-          {/* Card Hero */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => void handleFileInputChange(e)}
+          />
+
+          {/* Card Header */}
           <div className="text-center">
-            <LogoMark size={40} className="mx-auto" />
+            <LogoMark size={36} className="mx-auto" />
             <h1
+              ref={headingRef}
               id="connection-gate-title"
-              className="mt-4 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[24px]"
+              tabIndex={-1}
+              className="mt-4 text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary outline-none min-[960px]:text-[22px]"
             >
-              {t.gate.title}
+              {isSwitchingDocument ? t.gate.switchTitle : t.gate.title}
             </h1>
-            <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-ink-muted md:text-[14px]">
-              {t.gate.subtitleBefore}
-              <span className="font-medium text-ink-primary">finance-data.json</span>
-              {t.gate.subtitleAfter}
+            <p className="mx-auto mt-2 max-w-[440px] text-[14px] leading-relaxed text-ink-muted">
+              {isSwitchingDocument ? (
+                t.gate.switchSubtitle
+              ) : (
+                <>
+                  {t.gate.subtitleBefore}
+                  <span className="font-medium text-ink-primary">finance-data.json</span>
+                  {t.gate.subtitleAfter}
+                </>
+              )}
             </p>
           </div>
 
@@ -218,10 +299,10 @@ export const ConnectionGate: React.FC = () => {
           {(bootNotice || preservedIncompatibleData) && (
             <div
               role="status"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-border-hairline bg-canvas/70 px-3.5 py-3 text-[13px] text-ink-primary dark:bg-elevated/70"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-border-hairline bg-subtle/60 px-3.5 py-3 text-[13px] text-ink-primary"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
@@ -237,14 +318,14 @@ export const ConnectionGate: React.FC = () => {
                           setErrorMessage(formatFinerraFileError(err, lang));
                         }
                       }}
-                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary transition-colors hover:bg-canvas dark:hover:bg-elevated"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
                     >
                       {t.gate.exportPreservedData}
                     </button>
                     <button
                       type="button"
                       onClick={() => void discardPreservedIncompatibleData()}
-                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary dark:hover:bg-elevated"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-3 py-2 text-[12px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary min-[960px]:min-h-[40px]"
                     >
                       {t.gate.discardPreservedData}
                     </button>
@@ -256,9 +337,9 @@ export const ConnectionGate: React.FC = () => {
                   type="button"
                   onClick={dismissBootNotice}
                   aria-label={t.common.dismissNotice}
-                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink-primary"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink-primary"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -279,18 +360,69 @@ export const ConnectionGate: React.FC = () => {
                 type="button"
                 onClick={() => setErrorMessage(null)}
                 aria-label={t.common.dismissError}
-                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink-primary"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-subtle hover:text-ink-primary"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* Conditional Recent / Reconnect Panel */}
+          {/* Switch Mode: Current File Panel */}
+          {isSwitchingDocument && (
+            <div className="mt-5">
+              <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.currentFile}</p>
+              <div className="rounded-2xl border border-border-hairline bg-subtle/60 p-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
+                    <FileText className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-ink-primary">
+                      {fileName}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-ink-muted">{currentFileStatusLine}</p>
+                  </div>
+                </div>
+                <div className="mt-3.5 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={resumeCurrentDocument}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-[40px]"
+                  >
+                    <span>{t.gate.resumeCurrentFile}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={handleDownloadBackup}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
+                  >
+                    <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                    <span>{t.filePill.downloadBackupJson}</span>
+                  </button>
+                  {diskWriteError && fileHandle && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleRetryDiskSave()}
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
+                    >
+                      <RefreshCw className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      <span>{t.filePill.retryDiskSave}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Welcome Mode: Recent / Reconnect Panel */}
           {hasRecent && recentFile && (
-            <div className="mt-6">
+            <div className="mt-5">
               <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.recent}</p>
-              <div className="flex flex-col gap-3 rounded-2xl border border-border-hairline bg-subtle/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="rounded-2xl border border-border-hairline bg-subtle/60 p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
                     <FileText className="h-5 w-5" aria-hidden="true" />
@@ -304,126 +436,120 @@ export const ConnectionGate: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void handleContinueRecent()}
-                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
-                >
-                  <span>
-                    {busyAction === 'recent' ? t.gate.opening : t.gate.continueWithFile}
-                  </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                <div className="h-px flex-1 bg-border-hairline" />
-                <span className="text-[12px] text-ink-muted">{t.common.or}</span>
-                <div className="h-px flex-1 bg-border-hairline" />
+                <div className="mt-3.5 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleContinueRecent()}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-[40px]"
+                  >
+                    <span>
+                      {busyAction === 'recent' ? t.gate.opening : t.gate.continueWithFile}
+                    </span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  {recentFile.isDirty && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={handleDownloadBackup}
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
+                    >
+                      <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      <span>{t.filePill.downloadBackupJson}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
-          {/* Two-Column Action Grid */}
-          <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${hasRecent ? '' : 'mt-6'}`}>
-            {/* Left: Open Existing (Dropzone) */}
-            <div
-              onDragEnter={handleDragEnter}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={(e) => void handleDrop(e)}
-              className={`flex flex-col items-center justify-between rounded-2xl border border-dashed p-5 text-center transition-colors ${
-                isDragOver
-                  ? 'border-ink-slate bg-canvas/60 dark:bg-elevated/60'
-                  : 'border-[#D1D5DB] bg-surface dark:border-border-hairline'
+          {/* Centered Action Stack */}
+          <div className="mt-5 flex flex-col gap-2.5">
+            {(isSwitchingDocument || hasRecent) && (
+              <div className="mb-1 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-border-hairline" />
+                <span className="text-[12px] text-ink-muted">{t.common.or}</span>
+                <div className="h-px flex-1 bg-border-hairline" />
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleOpenExisting()}
+              className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2 text-[14px] font-semibold transition-colors disabled:opacity-60 min-[960px]:min-h-[40px] ${
+                openIsPrimary
+                  ? 'bg-cta-marigold text-ink-on-bright hover:bg-cta-marigold-hover'
+                  : 'border border-border-hairline bg-elevated text-ink-primary hover:bg-subtle'
               }`}
             >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(e) => void handleFileInputChange(e)}
+              <FileUp
+                className={`h-4 w-4 shrink-0 ${openIsPrimary ? '' : 'text-ink-muted'}`}
+                aria-hidden="true"
               />
-              <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-subtle/60 text-ink-primary">
-                  <FileUp className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
-                  {t.gate.dropTitle}
-                </h2>
-                <p className="mt-1 text-[12px] text-ink-muted">{t.gate.dropCaption}</p>
-              </div>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void handleOpenExisting()}
-                className="mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
-              >
-                {busyAction === 'open' ? t.gate.opening : t.gate.openExisting}
-              </button>
-            </div>
+              <span>{busyAction === 'open' ? t.gate.opening : t.gate.openExisting}</span>
+            </button>
 
-            {/* Right: Create New File */}
-            <div className="flex flex-col items-center justify-between rounded-2xl border border-border-hairline bg-surface p-5 text-center">
-              <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-subtle/60 text-ink-primary">
-                  <FilePlus className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
-                  {t.gate.createTitle}
-                </h2>
-                <p className="mt-1 text-[12px] text-ink-muted">{t.gate.createCaption}</p>
-                <div className="mt-3 flex items-center justify-center gap-2">
-                  <label
-                    htmlFor="gate-currency"
-                    className="text-[12px] font-medium text-ink-muted"
-                  >
-                    {t.gate.currencyLabel}
-                  </label>
-                  <select
-                    id="gate-currency"
-                    value={newFileCurrency}
-                    onChange={(e) => setNewFileCurrency(e.target.value as CurrencyCode)}
-                    disabled={isBusy}
-                    className="cursor-pointer rounded-full border border-border-hairline bg-elevated px-3 py-1 text-[12px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {CURRENCY_LIST.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} ({c.symbol})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={() => void handleCreateNew()}
-                className={`mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full px-4 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px] ${
-                  hasRecent
-                    ? 'bg-pill-active text-pill-active-ink hover:opacity-90'
-                    : 'bg-cta-marigold text-ink-on-bright hover:bg-cta-marigold-hover'
-                }`}
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
               >
-                {busyAction === 'create' ? t.gate.creating : t.gate.createNew}
+                <FilePlus className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                <span>{busyAction === 'create' ? t.gate.creating : t.gate.createNew}</span>
               </button>
+              <div className="flex items-center justify-between gap-2 sm:justify-start">
+                <label
+                  htmlFor="gate-currency"
+                  className="text-[12px] font-medium text-ink-muted sm:sr-only"
+                >
+                  {t.gate.currencyLabel}
+                </label>
+                <select
+                  id="gate-currency"
+                  aria-label={t.gate.currencyLabel}
+                  value={newFileCurrency}
+                  onChange={(e) => setNewFileCurrency(e.target.value as CurrencyCode)}
+                  disabled={isBusy}
+                  className="min-h-[44px] cursor-pointer rounded-xl border border-border-hairline bg-elevated px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pill-active disabled:opacity-60 min-[960px]:min-h-[40px]"
+                >
+                  {CURRENCY_LIST.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
+
+            {storageMode === 'file_system' && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleImportBrowserCopy}
+                className="mt-0.5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-3 text-[12px] font-medium text-ink-muted underline underline-offset-4 transition-colors hover:text-ink-primary disabled:opacity-60 min-[960px]:min-h-[36px]"
+              >
+                {t.gate.importAsBrowserCopy}
+              </button>
+            )}
           </div>
 
           {/* Card Footer */}
           <div className="mt-6 flex flex-col items-center gap-2 border-t border-border-hairline pt-4 text-center text-[12px] text-ink-muted">
+            <p>{t.gate.dropHint}</p>
             <div className="flex items-center justify-center gap-2">
               <Lock className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{t.gate.privacyGuarantee}</span>
             </div>
-            <p className="text-[12px] text-ink-muted">
+            <p>
               {t.gate.newToFinerra}{' '}
               <button
                 type="button"
                 onClick={handleDownloadExampleData}
-                className="cursor-pointer rounded-sm text-ink-muted underline underline-offset-4 transition-colors hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
+                className="cursor-pointer rounded-sm text-ink-muted underline underline-offset-4 transition-colors hover:text-ink-primary"
               >
                 {t.gate.downloadExample}
               </button>

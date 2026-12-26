@@ -30,15 +30,17 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
 5. **Terminology Guardrail:** Never write `amortize`, `amortization`, `amortisasi`, `Total net worth`, `Liquidity journey`, `Best month`, `Total amortized`, `Archived accounts`, `Option B Bridge`, or a `web app` header badge anywhere in UI copy or labels.
 6. **Pure Math Separation:** All date, wealth carryover, MoM `%`, and self-debt payoff formulas MUST live in `src/engine/` with zero React/DOM imports and full Vitest coverage.
 7. **Timezone-Proof Dates:** Never use `new Date("YYYY-MM-DD")` or `toISOString().slice(0, 10)` for local calendar logic. Always use `src/engine/dates.ts`.
-8. **Strict Schema Compatibility:** Persist `finance-data.json` with `schemaVersion: 1` validated by `zod`. Preserve unknown fields gracefully on read/write.
+8. **Strict Schema & Fail-Closed File Safety:** Persist `finance-data.json` with `schemaVersion: 1` validated by `zod`, preserving unknown fields gracefully. All disk writes must stay serialized, verify exact raw UTF-8 baseline before/during staged write (`createWritable`), verify disk readback after `close()`, never prompt in background saves, and never call origin-wide `localStorage.clear()` / `sessionStorage.clear()`.
 9. **Anti-Slop UI Compliance:** Activate `.agents/skills/anti-slop-ui/SKILL.md` for every edit in `src/components/` or `src/pages/`. Enforce `#111111` ink on bright fills (`#38BDF8`, `#34D399`, `#FDE047`, `#F5B82E`).
 
 ## 4. Mandatory Verification Loop
-Before marking any task complete, all three commands must pass with zero errors:
+Before marking any task complete, all checks must pass with zero errors:
 ```bash
-npm run typecheck   # tsc --noEmit
-npm test            # vitest run
-npm run build       # vite build
+npm run typecheck      # tsc --noEmit
+npm run lint           # scripts/check-quality.mjs (anti-slop, CSP, zero-network, invariants)
+npm test               # vitest run
+npm run build          # vite build
+npm run verify:browser # scripts/verify-browser.mjs (responsive/theme/storage/FS regressions)
 ```
 
 ## 5. Workflow Hygiene

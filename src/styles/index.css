@@ -46,7 +46,7 @@
   scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
 
-@media (width >= 64rem) {
+@media (width >= 60rem) {
   :root {
     scroll-padding-bottom: 1rem;
   }
@@ -111,8 +111,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-ink-slate);
+    outline: 2px solid var(--color-pill-active);
     outline-offset: 2px;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
   }
 
   @media (prefers-reduced-motion: reduce) {

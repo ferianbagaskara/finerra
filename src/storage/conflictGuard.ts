@@ -9,7 +9,9 @@ export type ConflictReason =
   | 'none'
   | 'newer_revision'
   | 'older_revision'
-  | 'timestamp_diverged';
+  | 'timestamp_diverged'
+  | 'content_changed'
+  | 'unreadable_disk';
 
 export interface ConflictCheckResult {
   hasConflict: boolean;

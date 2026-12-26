@@ -6,10 +6,13 @@ description: Enforces Finerra Soft Modern Consumer anti-slop craft, Tailwind v4 
 # Anti-Slop UI Skill (Finerra — Archetype 1)
 
 ## 1. Pre-Write Rules
-1. **90 / 8 / 2 Color Budget:**
-   - Canvas `#F6F7F9`; cards pure `#FFFFFF` with `1px solid #E6E8EC`.
+1. **90 / 8 / 2 Color Budget (Erra Neutral Palette):**
+   - Canvas `#F6F7F9` / `#0F1115`; cards `#FFFFFF` / `#171A21` with `1px` hairline border `#E6E8EC` / `#2A303C`; subtle `#EEF0F3` / `#222731`.
    - Never flood full cards with pastel tints (`bg-blue-50`, `bg-emerald-50`, `bg-yellow-50`, `bg-amber-50`).
-   - Sunny Marigold (`#F5B82E`) is strictly for primary CTA buttons (`+ Update balances`, `+ Add purchase`, modal confirm)—never nav tabs, headers, or borders.
+   - Sunny Marigold (`#F5B82E`) is strictly for primary CTA buttons (`+ Update balances`, `+ Add purchase`, modal confirm, Welcome primary action)—never nav tabs, headers, or borders.
+2. **Erra Shared Proportions (`min-[960px]:` Desktop Breakpoint):**
+   - `1200px` max container including `24px` desktop / `16px` mobile gutters; `82px` desktop / `76px` mobile header; `50px` centered desktop pill dock (`40px` inner `14px` tabs); floating bottom mobile icon-over-label dock (`>= 44px` touch targets).
+   - `20px / 600` page headings (`26px` line height), `12px` heading-to-KPI gap (desktop KPI row starts at `y = 128px`, `min-h-[156px]`), `16px` section gaps, `20px` desktop / `16px` mobile card padding, `24px` / `16px` card radii, `40px` desktop / `44px` mobile controls, `560px` standard dialogs and Welcome/Switch card.
 2. **High-Contrast Dark Ink:**
    - Any label inside `#38BDF8` (Full Liquid), `#34D399` (Semi-Liquid), `#FDE047` (Non-Liquid), or `#F5B82E` (CTA) MUST use `#111111` text—never white text.
 3. **Typography & Alignment:**

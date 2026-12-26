@@ -12,6 +12,11 @@ import {
   resetFinerraBrowserData,
   unregisterFinerraServiceWorkers,
 } from '../lib/recovery';
+import {
+  ACTIVE_TAB_STORAGE_KEY,
+  readStoredActiveTab,
+  writeStoredActiveTab,
+} from '../lib/session';
 import { readStoredTheme, THEME_STORAGE_KEY } from '../lib/theme';
 import {
   canSafelyReloadForDeployment,
@@ -483,25 +488,49 @@ describe('registerPreloadErrorRecovery', () => {
   it('blocks automatic reload when pending changes are not safely recoverable', () => {
     expect(
       canSafelyReloadForDeployment(
-        { isSaving: false, isDirty: false, hasUnpersistedEdits: false, conflict: null },
+        {
+          isSaving: false,
+          isDirty: false,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          diskWriteError: null,
+        },
         true,
       ),
     ).toBe(true);
     expect(
       canSafelyReloadForDeployment(
-        { isSaving: false, isDirty: true, hasUnpersistedEdits: false, conflict: null },
+        {
+          isSaving: false,
+          isDirty: true,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          diskWriteError: null,
+        },
         true,
       ),
     ).toBe(true);
     expect(
       canSafelyReloadForDeployment(
-        { isSaving: true, isDirty: false, hasUnpersistedEdits: false, conflict: null },
+        {
+          isSaving: true,
+          isDirty: false,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          diskWriteError: null,
+        },
         true,
       ),
     ).toBe(false);
     expect(
       canSafelyReloadForDeployment(
-        { isSaving: false, isDirty: false, hasUnpersistedEdits: true, conflict: null },
+        {
+          isSaving: false,
+          isDirty: false,
+          hasUnpersistedEdits: true,
+          conflict: null,
+          diskWriteError: null,
+        },
         true,
       ),
     ).toBe(false);
@@ -511,6 +540,19 @@ describe('registerPreloadErrorRecovery', () => {
           isSaving: false,
           isDirty: true,
           hasUnpersistedEdits: false,
+          conflict: null,
+          diskWriteError: 'Disk full',
+        },
+        true,
+      ),
+    ).toBe(false);
+    expect(
+      canSafelyReloadForDeployment(
+        {
+          isSaving: false,
+          isDirty: true,
+          hasUnpersistedEdits: false,
+          diskWriteError: null,
           conflict: {
             reason: 'newer_revision',
             expectedMeta: { revision: 1, updatedAt: '2026-12-24T00:00:00.000Z' },
@@ -523,7 +565,13 @@ describe('registerPreloadErrorRecovery', () => {
     ).toBe(false);
     expect(
       canSafelyReloadForDeployment(
-        { isSaving: false, isDirty: true, hasUnpersistedEdits: false, conflict: null },
+        {
+          isSaving: false,
+          isDirty: true,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          diskWriteError: null,
+        },
         false,
       ),
     ).toBe(false);
@@ -542,5 +590,31 @@ describe('registerPreloadErrorRecovery', () => {
     expect(target.location.reload).not.toHaveBeenCalled();
     expect(storage.setItem).not.toHaveBeenCalled();
     unsub();
+  });
+
+  it('reads and writes app-scoped active tab safely without touching sibling keys', () => {
+    const storage = createMemoryStorage({
+      'sibling-key': 'keep',
+      [ACTIVE_TAB_STORAGE_KEY]: 'bad-tab',
+    });
+    expect(readStoredActiveTab(storage)).toBe('overview');
+    expect(storage.removeItem).toHaveBeenCalledWith(ACTIVE_TAB_STORAGE_KEY);
+    expect(storage.getItem('sibling-key')).toBe('keep');
+
+    writeStoredActiveTab('self_debt', storage);
+    expect(readStoredActiveTab(storage)).toBe('self_debt');
+    expect(storage.getItem('sibling-key')).toBe('keep');
+
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: vi.fn(),
+    };
+    expect(readStoredActiveTab(blocked)).toBe('overview');
+    expect(() => writeStoredActiveTab('wealth', blocked)).not.toThrow();
   });
 });

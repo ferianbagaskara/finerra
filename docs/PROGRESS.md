@@ -1,26 +1,14 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 16 — Erra Design System UI/UX Alignment (Complete)
+**Current Phase:** Phase 17 — Erra Standard Conformance (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-26
 
 ## Milestones
-- [x] **Phase 1: Scaffold & Pure Math Engine**
-  - [ ] Install & review approved MIT community skills into `.agents/skills/` (`web-design-guidelines`, `vercel-react-best-practices`, `skill-tailwind`, `test-driven-development`, `debugging-and-error-recovery`)
-  - [x] Initialize Vite 6 + React 19 + TS (strict) + `@tailwindcss/vite` (`base: '/finerra/'`) + Vitest
-  - [x] Install `zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`
-  - [x] Implement `src/engine/types.ts` & `src/engine/dates.ts` (EOM & leap-year clamping) + unit tests
-  - [x] Implement `src/engine/schema.ts` (`schemaVersion: 1` Zod schema + `createEmptyFinanceData()` factory)
-  - [x] Implement `src/engine/wealth.ts` (tier totals, carryover, MoM `%`, 30-day maturity highlight) + unit tests
-  - [x] Implement `src/engine/selfDebt.ts` (unrounded daily/monthly burn sum, remaining months, `paid_off` / `closed_early`, Insights burn & active-item count trends) + unit tests
-- [x] **Phase 2: Client-Side File Lifecycle & Store**
-  - [x] Implement `src/storage/fileSystem.ts` (File System Access API + `idb-keyval` handle persistence)
-  - [x] Implement `src/storage/fallback.ts` (`IndexedDB` working copy + JSON import/export + `beforeunload`)
-  - [x] Implement `src/storage/conflictGuard.ts` (jitter-free `meta.revision`/`updatedAt` check + focus refresh)
-  - [x] Implement `src/storage/csvExport.ts` (Snapshots CSV & Self-Debt CSV)
-  - [x] Wire `src/store/useFinerraStore.ts`
+- [x] **Phase 1: Scaffold & Pure Math Engine** — Vite 6 + React 19 + TS + Tailwind v4 (`base: '/finerra/'`) + Vitest + core deps (`zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`); `src/engine/{types,dates,schema,wealth,selfDebt}.ts` w/ EOM/leap clamping, `schemaVersion: 1`, carryover, MoM `%`, 30-day maturity, unrounded self-debt burn & trends + tests.
+- [x] **Phase 2: Client-Side File Lifecycle & Store** — `src/storage/{fileSystem,fallback,conflictGuard,csvExport}.ts` + `src/store/useFinerraStore.ts` (File System Access API, `idb-keyval`, fallback copy, jitter-free conflict guard, CSV exports).
 - [x] **Phase 3: Brand, Shell & 4 Core Menus**
   - [x] Wire existing `src/components/Logo.tsx`, `public/favicon.svg`, and Tailwind v4 `@theme` tokens (`src/styles/index.css`)
   - [x] Build `AppShell` (desktop floating pill dock, mobile bottom nav, privacy blur `Shift+H`, file status, `ConflictBanner`, `Toast`)
@@ -68,10 +56,14 @@
 - [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes** — Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx`, Overview burn caption, pure TS `src/engine/sorting.ts` + `aria-sort` headers, optional `notes?: Record<string, string>` (200-char cap) in `schema.ts`, `BulkUpdateDrawer` notes, Wealth `Note` column, and CSV export.
 - [x] **Phase 14: Rebrand to Finerra** — Subpath/PWA/manifest `/finerra/`, Title Case `Finerra` wordmark & copy, `Ga Bikin Sial Finansial` ID catchphrase, zero-legacy `finerra-*` / `finerra-local-db` storage, scoped recovery, and updated docs/tests.
 - [x] **Phase 15: All Rights Reserved** — Removed `LICENSE`, set `private: true` / `license: "UNLICENSED"`, updated EN/ID footers (`© 2026 Ferian Bagaskara`), tests, `README.md`, `AGENTS.md`, and `docs/PROGRESS.md`.
-- [x] **Phase 16: Erra Design System Alignment** — Shared neutral light/dark tokens (`--color-subtle`, `--color-ink-muted-subtle`, `--color-cta-marigold-hover`), `1200px` container w/ `24px`/`16px` gutters, `82px` desktop header, `50px` pill nav (`40px` items), floating mobile/tablet dock, `40px`/`>=44px` controls, `20px` headings / `30px` KPIs / `14px` body / `12px` metadata, `52px` table rows, `560px` forms, viewport-clamped dropdowns, and updated `docs/DESIGN.md`.
+- [x] **Phase 16: Erra Design System Alignment** — Shared neutral tokens, `1200px` container, `82px` header, `50px` pill nav, floating mobile dock, `52px` table rows, `560px` forms, viewport-clamped dropdowns, and `docs/DESIGN.md`.
+- [x] **Phase 17: Erra Standard Conformance** — Upgraded `vitest` to `^5.1.2` (0 critical/prod vulns; `npm ci` green), added fail-closed exact raw UTF-8 baseline checks + exclusive staging + verified disk readback + `DiskWriteErrorBanner`, safe refresh/resume (`finerra-active-tab` + zero boot writes), centered `560px` Welcome/Switch gate w/ zero-write resume, `min-[960px]:` desktop breakpoint, exact `y=128px` / `min-h-[156px]` desktop KPIs, `20px/600` headings, standardized `FileStatusPill` labels, `scripts/check-quality.mjs`, `scripts/verify-browser.mjs` (`playwright-core`), and synced docs/skills/README.
 
 ## Verification Snapshot
+- `npm ci`: pass (0 critical/high; 4 moderate dev-only `glob`/`minimatch` pinned by `vite-plugin-pwa` → `workbox-build@7.4.1`)
+- `npm audit --omit=dev`: pass (0 vulnerabilities)
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (17 test files, 112 tests passed)
-- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1400.95 KiB, entry `index-BEz5ARKT.js` `120.33 kB` / `34.32 kB` gzip)
-- Browser & recovery checks: pass (light/dark × 320/390/768/1440px, 0 overflow, 0 errors, 0 external requests, exact `82px` header / `50px` nav / `40px` desktop / `>=44px` touch / `52px+` rows / `560px` modals, fallback IDB persistence & corrupted-copy recovery verified)
+- `npm run lint`: pass (`scripts/check-quality.mjs`, 51 src + 1 public script, CSP, invariants, `PROGRESS.md` <= 80 lines)
+- `npm test`: pass (17 test files, 117 tests passed on Vitest `5.1.2`)
+- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1419.29 KiB, entry `index-DgoToN8P.js` `134.24 kB` / `36.82 kB` gzip)
+- `npm run verify:browser`: pass (13/13 checks across Light/Dark × 320/390/768/960/1440px, exact `y=128px` / `156px` KPIs, `560px` Welcome & dialogs, keyboard/popover flows, refresh/resume, legacy upgrade, corrupt recovery, boot-fallback sibling isolation, conflict/failed-write/bad-readback/permission-denied FS regressions)

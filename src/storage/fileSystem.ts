@@ -6,7 +6,12 @@ import {
 } from '../engine/schema';
 import type { FinerraData } from '../engine/types';
 import { getTranslations, type Language } from '../i18n';
-import { assertNoWriteConflict, type MetaSnapshot } from './conflictGuard';
+import {
+  assertNoWriteConflict,
+  compareFileMeta,
+  SyncConflictError,
+  type MetaSnapshot,
+} from './conflictGuard';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
 
 export type FilePermissionMode = 'read' | 'readwrite';
@@ -26,9 +31,32 @@ export interface FileHandleLike {
   readonly kind: 'file';
   readonly name: string;
   getFile(): Promise<File>;
-  createWritable(): Promise<WritableFileStreamLike>;
+  createWritable(options?: {
+    keepExistingData?: boolean;
+    mode?: 'exclusive' | 'siloed';
+  }): Promise<WritableFileStreamLike>;
   queryPermission?(descriptor?: FilePermissionDescriptor): Promise<FilePermissionState>;
   requestPermission?(descriptor?: FilePermissionDescriptor): Promise<FilePermissionState>;
+}
+
+export class DiskWriteVerificationError extends Error {
+  readonly code = 'DISK_WRITE_VERIFICATION_FAILED' as const;
+
+  constructor(message = 'The saved file could not be verified on disk. Export a backup copy or retry saving.') {
+    super(message);
+    this.name = 'DiskWriteVerificationError';
+    Object.setPrototypeOf(this, DiskWriteVerificationError.prototype);
+  }
+}
+
+export class FilePermissionError extends Error {
+  readonly code = 'FILE_PERMISSION_DENIED' as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'FilePermissionError';
+    Object.setPrototypeOf(this, FilePermissionError.prototype);
+  }
 }
 
 export interface FilePickerTypeOption {
@@ -257,8 +285,8 @@ export async function inspectPersistedHandleState(
   };
 }
 
-export async function readFinerraDataFromHandle(handle: FileHandleLike): Promise<{
-  data: FinerraData;
+export async function readRawTextFromHandle(handle: FileHandleLike): Promise<{
+  rawText: string;
   lastModified: number;
   fileName: string;
 }> {
@@ -266,13 +294,40 @@ export async function readFinerraDataFromHandle(handle: FileHandleLike): Promise
   if (typeof file.size === 'number' && file.size > MAX_FINERRA_FILE_BYTES) {
     throw new Error('File is too large (maximum size is 10 MB).');
   }
-  const rawText = await file.text();
+  let rawText: string;
+  if (typeof file.arrayBuffer === 'function') {
+    const bytes = await file.arrayBuffer();
+    if (bytes.byteLength > MAX_FINERRA_FILE_BYTES) {
+      throw new Error('File is too large (maximum size is 10 MB).');
+    }
+    rawText = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } else {
+    rawText = await file.text();
+    if (rawText.length > MAX_FINERRA_FILE_BYTES) {
+      throw new Error('File is too large (maximum size is 10 MB).');
+    }
+  }
   const fileName = file.name || handle.name;
+  return {
+    rawText,
+    lastModified: file.lastModified,
+    fileName,
+  };
+}
+
+export async function readFinerraDataFromHandle(handle: FileHandleLike): Promise<{
+  data: FinerraData;
+  lastModified: number;
+  fileName: string;
+  rawText: string;
+}> {
+  const { rawText, lastModified, fileName } = await readRawTextFromHandle(handle);
   const data = parseUntrustedFinerraJson(rawText, fileName);
   return {
     data,
-    lastModified: file.lastModified,
+    lastModified,
     fileName,
+    rawText,
   };
 }
 
@@ -284,6 +339,7 @@ export async function readFinerraDataIfPermitted(handle: FileHandleLike): Promis
   data: FinerraData;
   lastModified: number;
   fileName: string;
+  rawText: string;
 } | null> {
   const permission = await queryFileHandlePermission(handle, 'read');
   if (permission !== 'granted') {
@@ -292,25 +348,110 @@ export async function readFinerraDataIfPermitted(handle: FileHandleLike): Promis
   return readFinerraDataFromHandle(handle);
 }
 
+async function assertRawBaseline(
+  handle: FileHandleLike,
+  expectedRaw: string,
+  expectedMeta: MetaSnapshot | null,
+): Promise<void> {
+  const disk = await readRawTextFromHandle(handle);
+  if (disk.rawText === expectedRaw) {
+    return;
+  }
+
+  const fallbackExpectedMeta: MetaSnapshot = expectedMeta ?? {
+    revision: -1,
+    updatedAt: '',
+  };
+
+  let parsed: FinerraData;
+  try {
+    parsed = parseUntrustedFinerraJson(disk.rawText, disk.fileName);
+  } catch {
+    throw new SyncConflictError({
+      message: `External file "${disk.fileName}" is unreadable or corrupted; write aborted to preserve data.`,
+      expectedMeta: fallbackExpectedMeta,
+      diskMeta: { revision: -1, updatedAt: '' },
+      reason: 'unreadable_disk',
+    });
+  }
+
+  const comparison = expectedMeta
+    ? compareFileMeta(expectedMeta, parsed.meta)
+    : null;
+  const reason =
+    comparison && comparison.reason !== 'none'
+      ? comparison.reason
+      : 'content_changed';
+
+  throw new SyncConflictError({
+    message:
+      reason === 'content_changed'
+        ? `External file "${disk.fileName}" content changed outside this tab; write aborted.`
+        : undefined,
+    expectedMeta: fallbackExpectedMeta,
+    diskMeta: {
+      revision: parsed.meta.revision,
+      updatedAt: parsed.meta.updatedAt,
+    },
+    reason,
+    diskData: parsed,
+  });
+}
+
+async function openExclusiveWritable(
+  handle: FileHandleLike,
+): Promise<WritableFileStreamLike> {
+  try {
+    return await handle.createWritable({ keepExistingData: false, mode: 'exclusive' });
+  } catch (err) {
+    if (err instanceof TypeError) {
+      return handle.createWritable();
+    }
+    throw err;
+  }
+}
+
 /**
- * Validates and writes `data` cleanly using `createWritable()`.
- * Aborts the writable stream if writing or closing fails.
+ * Validates and writes `data` cleanly using an exclusive staging stream when
+ * supported, optional exact raw baseline verification before/during write,
+ * abort on failure, and verified disk readback after close.
  */
 export async function writeRawFinerraDataToHandle(
   handle: FileHandleLike,
   data: FinerraData,
-): Promise<{ data: FinerraData; lastModified: number }> {
-  const permission = await requestFileHandlePermission(handle, 'readwrite');
+  options?: {
+    requestPermission?: boolean;
+    expectedRaw?: string | null;
+    expectedMeta?: MetaSnapshot | null;
+  },
+): Promise<{ data: FinerraData; lastModified: number; rawText: string }> {
+  const permission = options?.requestPermission
+    ? await requestFileHandlePermission(handle, 'readwrite')
+    : await queryFileHandlePermission(handle, 'readwrite');
   if (permission !== 'granted') {
-    throw new Error(`Read/write permission is required to save "${handle.name}".`);
+    throw new FilePermissionError(
+      `Read/write permission is required to save "${handle.name}".`,
+    );
   }
 
   const validated = parseFinerraData(data);
   const serialized = `${JSON.stringify(validated, null, 2)}\n`;
+  parseUntrustedFinerraJson(serialized, handle.name);
 
-  const writable = await handle.createWritable();
+  const checkBaseline = options?.expectedRaw !== undefined && options?.expectedRaw !== null;
+  if (checkBaseline) {
+    await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
+  }
+
+  const writable = await openExclusiveWritable(handle);
   try {
+    if (checkBaseline) {
+      await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
+    }
     await writable.write(serialized);
+    if (checkBaseline) {
+      await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
+    }
     await writable.close();
   } catch (err) {
     if (typeof writable.abort === 'function') {
@@ -319,36 +460,78 @@ export async function writeRawFinerraDataToHandle(
     throw err;
   }
 
-  const file = await handle.getFile();
+  const readback = await readRawTextFromHandle(handle);
+  if (readback.rawText !== serialized) {
+    throw new DiskWriteVerificationError();
+  }
   return {
     data: validated,
-    lastModified: file.lastModified,
+    lastModified: readback.lastModified,
+    rawText: readback.rawText,
   };
 }
 
 /**
- * Performs a jitter-free metadata conflict check against on-disk `finance-data.json`
- * before opening `createWritable()`. Throws `SyncConflictError` without modifying
- * the file if external edits are detected.
+ * Performs fail-closed exact raw baseline checks (falling back to metadata
+ * validation + raw baseline staging when only `expectedMeta` is supplied) and
+ * verified disk readback before reporting a save as successful.
  */
 export async function writeFinerraDataWithConflictGuard(params: {
   handle: FileHandleLike;
   data: FinerraData;
   expectedMeta: MetaSnapshot | null;
+  expectedRaw?: string | null;
   forceOverwrite?: boolean;
+  requestPermission?: boolean;
   jitterToleranceMs?: number;
-}): Promise<{ data: FinerraData; lastModified: number }> {
-  const permission = await requestFileHandlePermission(params.handle, 'readwrite');
+}): Promise<{ data: FinerraData; lastModified: number; rawText: string }> {
+  const shouldRequest = params.requestPermission ?? Boolean(params.forceOverwrite);
+  const permission = shouldRequest
+    ? await requestFileHandlePermission(params.handle, 'readwrite')
+    : await queryFileHandlePermission(params.handle, 'readwrite');
   if (permission !== 'granted') {
-    throw new Error(`Read/write permission is required to save "${params.handle.name}".`);
+    throw new FilePermissionError(
+      `Read/write permission is required to save "${params.handle.name}".`,
+    );
   }
 
-  if (!params.forceOverwrite && params.expectedMeta !== null) {
-    const disk = await readFinerraDataFromHandle(params.handle);
-    assertNoWriteConflict(params.expectedMeta, disk.data, params.jitterToleranceMs);
+  if (!params.forceOverwrite) {
+    if (
+      params.expectedMeta !== null &&
+      params.data.meta.revision < params.expectedMeta.revision
+    ) {
+      throw new SyncConflictError({
+        expectedMeta: params.expectedMeta,
+        diskMeta: {
+          revision: params.data.meta.revision,
+          updatedAt: params.data.meta.updatedAt,
+        },
+        reason: 'older_revision',
+      });
+    }
+
+    if (params.expectedRaw !== undefined && params.expectedRaw !== null) {
+      return writeRawFinerraDataToHandle(params.handle, params.data, {
+        requestPermission: false,
+        expectedRaw: params.expectedRaw,
+        expectedMeta: params.expectedMeta,
+      });
+    }
+
+    if (params.expectedMeta !== null) {
+      const disk = await readFinerraDataFromHandle(params.handle);
+      assertNoWriteConflict(params.expectedMeta, disk.data, params.jitterToleranceMs);
+      return writeRawFinerraDataToHandle(params.handle, params.data, {
+        requestPermission: false,
+        expectedRaw: disk.rawText,
+        expectedMeta: params.expectedMeta,
+      });
+    }
   }
 
-  return writeRawFinerraDataToHandle(params.handle, params.data);
+  return writeRawFinerraDataToHandle(params.handle, params.data, {
+    requestPermission: false,
+  });
 }
 
 export async function pickExistingFinerraFile(options?: {
@@ -359,6 +542,7 @@ export async function pickExistingFinerraFile(options?: {
   data: FinerraData;
   lastModified: number;
   fileName: string;
+  rawText: string;
 } | null> {
   const host = resolvePickerHost(options?.host);
   if (!host || typeof host.showOpenFilePicker !== 'function') {
@@ -398,12 +582,14 @@ export async function pickSaveFinerraFile(
     host?: FilePickerHost;
     kv?: KeyValueStore;
     suggestedName?: string;
+    requireEmpty?: boolean;
   },
 ): Promise<{
   handle: FileHandleLike;
   data: FinerraData;
   lastModified: number;
   fileName: string;
+  rawText: string;
 } | null> {
   const host = resolvePickerHost(options?.host);
   if (!host || typeof host.showSaveFilePicker !== 'function') {
@@ -423,13 +609,23 @@ export async function pickSaveFinerraFile(
     throw err;
   }
 
-  const writeResult = await writeRawFinerraDataToHandle(handle, initialData);
+  if (options?.requireEmpty) {
+    const existing = await readRawTextFromHandle(handle);
+    if (existing.rawText.length !== 0) {
+      throw new Error('Choose a new empty file; the selected file already contains data.');
+    }
+  }
+
+  const writeResult = await writeRawFinerraDataToHandle(handle, initialData, {
+    requestPermission: true,
+  });
   await savePersistedFileHandle(handle, options?.kv);
 
   return {
     handle,
     data: writeResult.data,
     lastModified: writeResult.lastModified,
+    rawText: writeResult.rawText,
     fileName: handle.name || options?.suggestedName || DEFAULT_FINERRA_FILENAME,
   };
 }
@@ -497,6 +693,7 @@ export async function openDroppedFileHandle(
       data: FinerraData;
       lastModified: number;
       fileName: string;
+      rawText: string;
     }
   | {
       mode: 'fallback';

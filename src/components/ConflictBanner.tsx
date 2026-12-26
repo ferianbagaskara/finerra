@@ -41,7 +41,7 @@ export const ConflictBanner: React.FC = () => {
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-delta-down/30 bg-surface px-4 py-3.5 md:rounded-3xl"
+      className="rounded-2xl border border-delta-down/30 bg-surface px-4 py-3.5 min-[960px]:rounded-3xl"
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-2.5">
@@ -65,7 +65,7 @@ export const ConflictBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => downloadConflictLocalBackup()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-3.5 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             {t.banners.downloadLocalCopy}
@@ -74,7 +74,7 @@ export const ConflictBanner: React.FC = () => {
             type="button"
             disabled={busy !== null}
             onClick={handleReload}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-pill-active px-3 py-1.5 text-[12px] font-medium text-pill-active-ink hover:opacity-90 disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-pill-active px-3.5 py-2 text-[12px] font-semibold text-pill-active-ink transition-opacity hover:opacity-90 disabled:opacity-60 min-[960px]:min-h-[40px]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {t.banners.reloadLatest}
@@ -83,7 +83,7 @@ export const ConflictBanner: React.FC = () => {
             type="button"
             disabled={busy !== null}
             onClick={handleOverwrite}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-delta-down/40 bg-surface px-3 py-1.5 text-[12px] font-medium text-delta-down hover:bg-canvas disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-delta-down/40 bg-elevated px-3.5 py-2 text-[12px] font-semibold text-delta-down transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             {t.banners.overwriteFile}

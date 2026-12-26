@@ -46,6 +46,8 @@ import {
   type PreservedIncompatibleCopy,
 } from '../storage/fallback';
 import {
+  DiskWriteVerificationError,
+  FilePermissionError,
   clearPersistedFileHandle,
   DEFAULT_FINERRA_FILENAME,
   inspectPersistedHandleState,
@@ -63,6 +65,11 @@ import {
   type FileHandleLike,
   type FilePickerHost,
 } from '../storage/fileSystem';
+import {
+  readStoredActiveTab,
+  writeStoredActiveTab,
+  type SessionStorageLike,
+} from '../lib/session';
 import {
   getDefaultKvStore,
   isPersistentKvAvailable,
@@ -160,6 +167,7 @@ export interface UpdateSelfDebtInput {
 export interface FinerraStoreDeps {
   kv?: KeyValueStore;
   host?: FilePickerHost;
+  tabStorage?: SessionStorageLike | null;
   today?: () => ISODate;
   nowIso?: () => string;
   nowMs?: () => number;
@@ -171,6 +179,7 @@ export interface FinerraStoreState {
   // Persisted domain data
   data: FinerraData;
   isDocumentOpen: boolean;
+  isSwitchingDocument: boolean;
   recentFile: RecentFileSummary | null;
 
   // Storage adapter state
@@ -179,6 +188,8 @@ export interface FinerraStoreState {
   fileHandle: FileHandleLike | null;
   fileName: string;
   lastSyncedMeta: MetaSnapshot | null;
+  lastSyncedRaw: string | null;
+  diskWriteError: string | null;
   isDirty: boolean;
   hasUnpersistedEdits: boolean;
   isSaving: boolean;
@@ -221,6 +232,8 @@ export interface FinerraStoreState {
   saveAsNewLocalFile: (suggestedName?: string) => Promise<boolean>;
   setCurrency: (currency: CurrencyCode) => Promise<void>;
   regrantFilePermission: () => Promise<boolean>;
+  resumeCurrentDocument: () => void;
+  retryDiskSave: () => Promise<boolean>;
   closeActiveDocument: () => void;
   disconnectLocalFile: () => Promise<void>;
   importFallbackJson: (input: string | Pick<File, 'text' | 'name'>) => Promise<void>;
@@ -295,11 +308,16 @@ function applyOptionalStringPatch(
 export function canSafelyReloadForDeployment(
   state: Pick<
     FinerraStoreState,
-    'isSaving' | 'isDirty' | 'hasUnpersistedEdits' | 'conflict'
+    'isSaving' | 'isDirty' | 'hasUnpersistedEdits' | 'conflict' | 'diskWriteError'
   >,
   persistentKv: boolean = isPersistentKvAvailable(),
 ): boolean {
-  if (state.isSaving || state.hasUnpersistedEdits || state.conflict !== null) {
+  if (
+    state.isSaving ||
+    state.hasUnpersistedEdits ||
+    state.conflict !== null ||
+    state.diskWriteError !== null
+  ) {
     return false;
   }
   if (state.isDirty && !persistentKv) {
@@ -358,11 +376,15 @@ export function createFinerraStore(
               handle: state.fileHandle,
               data: stampedData,
               expectedMeta: state.lastSyncedMeta,
+              expectedRaw: state.lastSyncedRaw,
+              requestPermission: false,
               jitterToleranceMs,
             });
             set({
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
+              lastSyncedRaw: writeResult.rawText,
+              diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,
               isSaving: false,
@@ -373,23 +395,25 @@ export function createFinerraStore(
             return result;
           } catch (err) {
             set({ isSaving: false });
+            let persisted = false;
+            try {
+              await markFallbackDirty(stampedData, {
+                fileName: state.fileName,
+                lastExportedMeta: state.lastSyncedMeta,
+                nowIso: resolveNowIso(),
+                kv: resolveKv(),
+              });
+              persisted = deps.kv ? true : isPersistentKvAvailable();
+            } catch {
+              persisted = false;
+            }
+
             if (err instanceof SyncConflictError) {
-              let persisted = false;
-              try {
-                await markFallbackDirty(stampedData, {
-                  fileName: state.fileName,
-                  lastExportedMeta: state.lastSyncedMeta,
-                  nowIso: resolveNowIso(),
-                  kv: resolveKv(),
-                });
-                persisted = deps.kv ? true : isPersistentKvAvailable();
-              } catch {
-                persisted = false;
-              }
               set({
                 data: stampedData,
                 isDirty: true,
                 hasUnpersistedEdits: !persisted,
+                diskWriteError: null,
                 conflict: {
                   reason: err.reason,
                   expectedMeta: err.expectedMeta,
@@ -402,6 +426,33 @@ export function createFinerraStore(
               get().pushToast(toastText().conflictDetected, 'warning');
               throw err;
             }
+
+            const errMessage =
+              err instanceof DiskWriteVerificationError ||
+              err instanceof FilePermissionError ||
+              err instanceof Error
+                ? err.message
+                : 'Could not save to disk.';
+
+            if (err instanceof FilePermissionError) {
+              set({
+                data: stampedData,
+                fileConnectionStatus: 'needs_permission',
+                isDirty: true,
+                hasUnpersistedEdits: !persisted,
+                diskWriteError: errMessage,
+              });
+              get().pushToast(toastText().permissionDenied, 'warning');
+              throw err;
+            }
+
+            set({
+              data: stampedData,
+              isDirty: true,
+              hasUnpersistedEdits: !persisted,
+              diskWriteError: errMessage,
+            });
+            get().pushToast(errMessage, 'error');
             throw err;
           }
         }
@@ -436,6 +487,7 @@ export function createFinerraStore(
     return {
       data: initialData,
       isDocumentOpen: false,
+      isSwitchingDocument: false,
       recentFile: null,
 
       storageMode: resolveStorageMode(),
@@ -443,6 +495,8 @@ export function createFinerraStore(
       fileHandle: null,
       fileName: DEFAULT_FINERRA_FILENAME,
       lastSyncedMeta: null,
+      lastSyncedRaw: null,
+      diskWriteError: null,
       isDirty: false,
       hasUnpersistedEdits: false,
       isSaving: false,
@@ -459,7 +513,10 @@ export function createFinerraStore(
       toasts: [],
 
       // --- UI Actions ---
-      setActiveTab: (activeTab) => set({ activeTab }),
+      setActiveTab: (activeTab) => {
+        writeStoredActiveTab(activeTab, deps.tabStorage);
+        set({ activeTab });
+      },
       setInsightsRange: (insightsRange) => set({ insightsRange }),
       togglePrivacyBlur: () => set((s) => ({ privacyBlur: !s.privacyBlur })),
       setPrivacyBlur: (privacyBlur) => set({ privacyBlur }),
@@ -504,6 +561,7 @@ export function createFinerraStore(
       hydrateStorage: async () => {
         const kv = resolveKv();
         const mode = resolveStorageMode();
+        const restoredTab = readStoredActiveTab(deps.tabStorage);
         let hadCorruptedCache = false;
         const onCorrupted = () => {
           hadCorruptedCache = true;
@@ -514,51 +572,176 @@ export function createFinerraStore(
         try {
           const fallback = await loadFallbackWorkingCopy(kv, { onCorrupted });
           const preservedIncompatibleData = await loadPreservedIncompatibleCopy(kv);
-          const bootNotice =
-            hadCorruptedCache || preservedIncompatibleData !== null
-              ? getCorruptedNotice()
-              : null;
+          const hasRecoveryIssue =
+            hadCorruptedCache || preservedIncompatibleData !== null;
+          const bootNotice = hasRecoveryIssue ? getCorruptedNotice() : null;
 
           if (mode === 'file_system') {
             const inspection = await inspectPersistedHandleState(kv, { onCorrupted });
-            const nextBootNotice =
-              hadCorruptedCache || preservedIncompatibleData !== null
-                ? getCorruptedNotice()
-                : null;
+            const nextHasRecoveryIssue =
+              hadCorruptedCache || preservedIncompatibleData !== null;
+            const nextBootNotice = nextHasRecoveryIssue ? getCorruptedNotice() : null;
+
             if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
               const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
               const resolvedName =
                 inspection.handle.name || handleMeta?.fileName || DEFAULT_FINERRA_FILENAME;
               const hasDirtyFallback = fallback?.isDirty === true;
 
-              set({
-                storageMode: 'file_system',
-                fileConnectionStatus:
-                  inspection.status === 'ready' ? 'connected' : 'needs_permission',
-                fileHandle: inspection.handle,
-                fileName: hasDirtyFallback && fallback ? fallback.fileName : resolvedName,
-                data: hasDirtyFallback && fallback ? fallback.data : createEmptyFinanceData(resolveNowIso()),
-                lastSyncedMeta: hasDirtyFallback && fallback ? fallback.lastExportedMeta : null,
-                isDirty: hasDirtyFallback,
-                hasUnpersistedEdits: false,
-                conflict: null,
-                newerDiskFile: null,
-                bootNotice: nextBootNotice,
-                preservedIncompatibleData,
-                recentFile: hasDirtyFallback && fallback
-                  ? {
-                      source: 'fallback_copy',
-                      fileName: fallback.fileName,
-                      lastOpenedAt: fallback.lastSavedAt,
-                      isDirty: true,
-                    }
-                  : {
+              // Never mask pending dirty browser edits behind a persisted file handle.
+              if (hasDirtyFallback && fallback) {
+                set({
+                  storageMode: 'file_system',
+                  fileConnectionStatus:
+                    inspection.status === 'ready' ? 'connected' : 'needs_permission',
+                  fileHandle: inspection.handle,
+                  fileName: fallback.fileName,
+                  data: fallback.data,
+                  lastSyncedMeta: fallback.lastExportedMeta,
+                  lastSyncedRaw: null,
+                  diskWriteError: null,
+                  isDirty: true,
+                  hasUnpersistedEdits: false,
+                  conflict: null,
+                  newerDiskFile: null,
+                  bootNotice: nextBootNotice,
+                  preservedIncompatibleData,
+                  recentFile: {
+                    source: 'fallback_copy',
+                    fileName: fallback.fileName,
+                    lastOpenedAt: fallback.lastSavedAt,
+                    isDirty: true,
+                  },
+                  isDocumentOpen: false,
+                  isSwitchingDocument: false,
+                  activeTab: restoredTab,
+                  isHydrated: true,
+                });
+                return;
+              }
+
+              // If recovery/corruption exists, stay on ConnectionGate to let user review.
+              if (nextHasRecoveryIssue) {
+                set({
+                  storageMode: 'file_system',
+                  fileConnectionStatus:
+                    inspection.status === 'ready' ? 'connected' : 'needs_permission',
+                  fileHandle: inspection.handle,
+                  fileName: resolvedName,
+                  data: createEmptyFinanceData(resolveNowIso()),
+                  lastSyncedMeta: null,
+                  lastSyncedRaw: null,
+                  diskWriteError: null,
+                  isDirty: false,
+                  hasUnpersistedEdits: false,
+                  conflict: null,
+                  newerDiskFile: null,
+                  bootNotice: nextBootNotice,
+                  preservedIncompatibleData,
+                  recentFile: {
+                    source: 'file_handle',
+                    fileName: resolvedName,
+                    lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                    isDirty: false,
+                  },
+                  isDocumentOpen: false,
+                  isSwitchingDocument: false,
+                  activeTab: restoredTab,
+                  isHydrated: true,
+                });
+                return;
+              }
+
+              // Safe auto-resume when read/write permission is already granted (zero writes).
+              if (inspection.status === 'ready') {
+                try {
+                  const readResult = await readFinerraDataFromHandle(inspection.handle);
+                  set({
+                    storageMode: 'file_system',
+                    fileConnectionStatus: 'connected',
+                    fileHandle: inspection.handle,
+                    fileName: readResult.fileName,
+                    data: readResult.data,
+                    lastSyncedMeta: toMetaSnapshot(readResult.data),
+                    lastSyncedRaw: readResult.rawText,
+                    diskWriteError: null,
+                    isDirty: false,
+                    hasUnpersistedEdits: false,
+                    conflict: null,
+                    newerDiskFile: null,
+                    bootNotice: null,
+                    preservedIncompatibleData: null,
+                    recentFile: {
+                      source: 'file_handle',
+                      fileName: readResult.fileName,
+                      lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                      isDirty: false,
+                    },
+                    isDocumentOpen: true,
+                    isSwitchingDocument: false,
+                    activeTab: restoredTab,
+                    isHydrated: true,
+                  });
+                  return;
+                } catch (err) {
+                  set({
+                    storageMode: 'file_system',
+                    fileConnectionStatus: 'needs_permission',
+                    fileHandle: inspection.handle,
+                    fileName: resolvedName,
+                    data: createEmptyFinanceData(resolveNowIso()),
+                    lastSyncedMeta: null,
+                    lastSyncedRaw: null,
+                    diskWriteError: null,
+                    isDirty: false,
+                    hasUnpersistedEdits: false,
+                    conflict: null,
+                    newerDiskFile: null,
+                    bootNotice:
+                      err instanceof Error && err.message
+                        ? err.message
+                        : getCorruptedNotice(),
+                    preservedIncompatibleData: null,
+                    recentFile: {
                       source: 'file_handle',
                       fileName: resolvedName,
                       lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
                       isDirty: false,
                     },
+                    isDocumentOpen: false,
+                    isSwitchingDocument: false,
+                    activeTab: restoredTab,
+                    isHydrated: true,
+                  });
+                  return;
+                }
+              }
+
+              // Permission prompt/denied requires an explicit user gesture on ConnectionGate.
+              set({
+                storageMode: 'file_system',
+                fileConnectionStatus: 'needs_permission',
+                fileHandle: inspection.handle,
+                fileName: resolvedName,
+                data: createEmptyFinanceData(resolveNowIso()),
+                lastSyncedMeta: null,
+                lastSyncedRaw: null,
+                diskWriteError: null,
+                isDirty: false,
+                hasUnpersistedEdits: false,
+                conflict: null,
+                newerDiskFile: null,
+                bootNotice: nextBootNotice,
+                preservedIncompatibleData,
+                recentFile: {
+                  source: 'file_handle',
+                  fileName: resolvedName,
+                  lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                  isDirty: false,
+                },
                 isDocumentOpen: false,
+                isSwitchingDocument: false,
+                activeTab: restoredTab,
                 isHydrated: true,
               });
               return;
@@ -573,6 +756,8 @@ export function createFinerraStore(
               fileName: fallback.fileName,
               data: fallback.data,
               lastSyncedMeta: fallback.lastExportedMeta,
+              lastSyncedRaw: null,
+              diskWriteError: null,
               isDirty: fallback.isDirty,
               hasUnpersistedEdits: false,
               conflict: null,
@@ -585,7 +770,9 @@ export function createFinerraStore(
                 lastOpenedAt: fallback.lastSavedAt,
                 isDirty: fallback.isDirty,
               },
-              isDocumentOpen: false,
+              isDocumentOpen: !hasRecoveryIssue,
+              isSwitchingDocument: false,
+              activeTab: restoredTab,
               isHydrated: true,
             });
             return;
@@ -598,6 +785,8 @@ export function createFinerraStore(
             fileName: DEFAULT_FINERRA_FILENAME,
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
+            lastSyncedRaw: null,
+            diskWriteError: null,
             isDirty: false,
             hasUnpersistedEdits: false,
             conflict: null,
@@ -609,6 +798,8 @@ export function createFinerraStore(
             preservedIncompatibleData,
             recentFile: null,
             isDocumentOpen: false,
+            isSwitchingDocument: false,
+            activeTab: restoredTab,
             isHydrated: true,
           });
         } catch {
@@ -622,6 +813,8 @@ export function createFinerraStore(
             fileName: DEFAULT_FINERRA_FILENAME,
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
+            lastSyncedRaw: null,
+            diskWriteError: null,
             isDirty: false,
             hasUnpersistedEdits: false,
             conflict: null,
@@ -630,6 +823,8 @@ export function createFinerraStore(
             preservedIncompatibleData,
             recentFile: null,
             isDocumentOpen: false,
+            isSwitchingDocument: false,
+            activeTab: restoredTab,
             isHydrated: true,
           });
         }
@@ -651,12 +846,15 @@ export function createFinerraStore(
           throw new Error('Saved browser working copy was not found.');
         }
 
+        const restoredTab = readStoredActiveTab(deps.tabStorage);
         set({
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           fileName: fallback.fileName,
           data: fallback.data,
           lastSyncedMeta: fallback.lastExportedMeta,
+          lastSyncedRaw: null,
+          diskWriteError: null,
           isDirty: fallback.isDirty,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -669,7 +867,8 @@ export function createFinerraStore(
             isDirty: fallback.isDirty,
           },
           isDocumentOpen: true,
-          activeTab: 'overview',
+          isSwitchingDocument: false,
+          activeTab: restoredTab,
         });
         get().pushToast(toastText().openedFile(fallback.fileName), 'success');
         return true;
@@ -691,6 +890,7 @@ export function createFinerraStore(
           kv,
         );
         await clearFallbackWorkingCopy(kv).catch(() => {});
+        writeStoredActiveTab('overview', deps.tabStorage);
         set({
           storageMode: 'file_system',
           fileConnectionStatus: 'connected',
@@ -698,6 +898,8 @@ export function createFinerraStore(
           fileName: picked.fileName,
           data: picked.data,
           lastSyncedMeta: toMetaSnapshot(picked.data),
+          lastSyncedRaw: picked.rawText,
+          diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -710,6 +912,7 @@ export function createFinerraStore(
             isDirty: false,
           },
           isDocumentOpen: true,
+          isSwitchingDocument: false,
           activeTab: 'overview',
         });
         get().pushToast(toastText().connectedFile(picked.fileName), 'success');
@@ -724,6 +927,7 @@ export function createFinerraStore(
           const result = await openDroppedFileHandle(input.handle, { kv, nowIso });
           if (result.mode === 'file_system') {
             await clearFallbackWorkingCopy(kv).catch(() => {});
+            writeStoredActiveTab('overview', deps.tabStorage);
             set({
               storageMode: 'file_system',
               fileConnectionStatus: 'connected',
@@ -731,6 +935,8 @@ export function createFinerraStore(
               fileName: result.fileName,
               data: result.data,
               lastSyncedMeta: toMetaSnapshot(result.data),
+              lastSyncedRaw: result.rawText,
+              diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,
               conflict: null,
@@ -743,6 +949,7 @@ export function createFinerraStore(
                 isDirty: false,
               },
               isDocumentOpen: true,
+              isSwitchingDocument: false,
               activeTab: 'overview',
             });
             get().pushToast(toastText().connectedFile(result.fileName), 'success');
@@ -780,6 +987,7 @@ export function createFinerraStore(
             kv,
           );
           await clearFallbackWorkingCopy(kv).catch(() => {});
+          writeStoredActiveTab('overview', deps.tabStorage);
           set({
             storageMode: 'file_system',
             fileConnectionStatus: 'connected',
@@ -787,6 +995,8 @@ export function createFinerraStore(
             fileName: picked.fileName,
             data: picked.data,
             lastSyncedMeta: toMetaSnapshot(picked.data),
+            lastSyncedRaw: picked.rawText,
+            diskWriteError: null,
             isDirty: false,
             hasUnpersistedEdits: false,
             conflict: null,
@@ -799,6 +1009,7 @@ export function createFinerraStore(
               isDirty: false,
             },
             isDocumentOpen: true,
+            isSwitchingDocument: false,
             activeTab: 'overview',
           });
           get().pushToast(toastText().createdFile(picked.fileName), 'success');
@@ -812,12 +1023,15 @@ export function createFinerraStore(
           nowIso,
           kv,
         });
+        writeStoredActiveTab('overview', deps.tabStorage);
         set({
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           fileName: workingCopy.fileName,
           data: workingCopy.data,
           lastSyncedMeta: null,
+          lastSyncedRaw: null,
+          diskWriteError: null,
           isDirty: true,
           hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
           conflict: null,
@@ -830,6 +1044,7 @@ export function createFinerraStore(
             isDirty: true,
           },
           isDocumentOpen: true,
+          isSwitchingDocument: false,
           activeTab: 'overview',
         });
         get().pushToast(
@@ -864,6 +1079,8 @@ export function createFinerraStore(
           fileName: picked.fileName,
           data: picked.data,
           lastSyncedMeta: toMetaSnapshot(picked.data),
+          lastSyncedRaw: picked.rawText,
+          diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -875,6 +1092,7 @@ export function createFinerraStore(
             isDirty: false,
           },
           isDocumentOpen: true,
+          isSwitchingDocument: false,
         });
         get().pushToast(toastText().savedToFile(picked.fileName), 'success');
         return true;
@@ -895,6 +1113,7 @@ export function createFinerraStore(
 
         const readResult = await readFinerraDataFromHandle(handle);
         const nowIso = resolveNowIso();
+        const restoredTab = readStoredActiveTab(deps.tabStorage);
         await savePersistedFileHandleMeta(
           { fileName: readResult.fileName, lastOpenedAt: nowIso },
           kv,
@@ -906,6 +1125,8 @@ export function createFinerraStore(
           fileName: readResult.fileName,
           data: readResult.data,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
+          lastSyncedRaw: readResult.rawText,
+          diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -918,32 +1139,111 @@ export function createFinerraStore(
             isDirty: false,
           },
           isDocumentOpen: true,
-          activeTab: 'overview',
+          isSwitchingDocument: false,
+          activeTab: restoredTab,
         });
         get().pushToast(toastText().reconnectedFile(readResult.fileName), 'success');
         return true;
       },
 
+      resumeCurrentDocument: () => {
+        set({
+          isDocumentOpen: true,
+          isSwitchingDocument: false,
+        });
+      },
+
+      retryDiskSave: async () => {
+        return enqueuePersist(async () => {
+          const state = get();
+          if (!state.fileHandle) {
+            return false;
+          }
+          const dataToWrite = parseFinerraData(state.data);
+          set({ isSaving: true });
+          try {
+            const writeResult = await writeFinerraDataWithConflictGuard({
+              handle: state.fileHandle,
+              data: dataToWrite,
+              expectedMeta: state.lastSyncedMeta,
+              expectedRaw: state.lastSyncedRaw,
+              requestPermission: true,
+              jitterToleranceMs,
+            });
+            await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+            set({
+              storageMode: 'file_system',
+              fileConnectionStatus: 'connected',
+              data: writeResult.data,
+              lastSyncedMeta: toMetaSnapshot(writeResult.data),
+              lastSyncedRaw: writeResult.rawText,
+              diskWriteError: null,
+              isDirty: false,
+              hasUnpersistedEdits: false,
+              isSaving: false,
+              conflict: null,
+              newerDiskFile: null,
+            });
+            get().pushToast(toastText().savedToFile(state.fileName), 'success');
+            return true;
+          } catch (err) {
+            set({ isSaving: false });
+            if (err instanceof SyncConflictError) {
+              set({
+                isDirty: true,
+                diskWriteError: null,
+                conflict: {
+                  reason: err.reason,
+                  expectedMeta: err.expectedMeta,
+                  diskMeta: err.diskMeta,
+                  diskData: err.diskData,
+                  detectedAt: resolveNowIso(),
+                },
+              });
+              get().pushToast(toastText().conflictDetected, 'warning');
+              throw err;
+            }
+            const errMessage =
+              err instanceof Error ? err.message : 'Could not save to disk.';
+            if (err instanceof FilePermissionError) {
+              set({
+                fileConnectionStatus: 'needs_permission',
+                isDirty: true,
+                diskWriteError: errMessage,
+              });
+              get().pushToast(toastText().permissionDenied, 'warning');
+              throw err;
+            }
+            set({
+              isDirty: true,
+              diskWriteError: errMessage,
+            });
+            get().pushToast(errMessage, 'error');
+            throw err;
+          }
+        });
+      },
+
       closeActiveDocument: () => {
         const state = get();
-        const nextRecent: RecentFileSummary = state.fileHandle
-          ? {
-              source: 'file_handle',
-              fileName: state.fileName,
-              lastOpenedAt: state.recentFile?.lastOpenedAt ?? null,
-              isDirty: false,
-            }
-          : {
-              source: 'fallback_copy',
-              fileName: state.fileName,
-              lastOpenedAt: state.recentFile?.lastOpenedAt ?? state.data.meta.updatedAt,
-              isDirty: state.isDirty,
-            };
+        const nextRecent: RecentFileSummary =
+          state.isDirty || !state.fileHandle
+            ? {
+                source: 'fallback_copy',
+                fileName: state.fileName,
+                lastOpenedAt: state.recentFile?.lastOpenedAt ?? state.data.meta.updatedAt,
+                isDirty: state.isDirty,
+              }
+            : {
+                source: 'file_handle',
+                fileName: state.fileName,
+                lastOpenedAt: state.recentFile?.lastOpenedAt ?? null,
+                isDirty: false,
+              };
 
         set({
           isDocumentOpen: false,
-          conflict: null,
-          newerDiskFile: null,
+          isSwitchingDocument: true,
           recentFile: nextRecent,
         });
       },
@@ -955,9 +1255,12 @@ export function createFinerraStore(
         set({
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
+          lastSyncedRaw: null,
+          diskWriteError: null,
           conflict: null,
           newerDiskFile: null,
           isDocumentOpen: false,
+          isSwitchingDocument: false,
           recentFile: fallback
             ? {
                 source: 'fallback_copy',
@@ -986,12 +1289,15 @@ export function createFinerraStore(
                 kv,
               });
 
+        writeStoredActiveTab('overview', deps.tabStorage);
         set({
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           data: workingCopy.data,
           fileName: workingCopy.fileName,
           lastSyncedMeta: workingCopy.lastExportedMeta,
+          lastSyncedRaw: null,
+          diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -1004,6 +1310,7 @@ export function createFinerraStore(
             isDirty: false,
           },
           isDocumentOpen: true,
+          isSwitchingDocument: false,
           activeTab: 'overview',
         });
         get().pushToast(toastText().importedFile(workingCopy.fileName), 'success');
@@ -1024,6 +1331,7 @@ export function createFinerraStore(
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
+          diskWriteError: null,
           recentFile: {
             source: 'fallback_copy',
             fileName: exported.fileName,
@@ -1045,6 +1353,9 @@ export function createFinerraStore(
             get().pushToast(toastText().conflictDetected, 'warning');
             return false;
           }
+          if (state.isDirty || state.diskWriteError !== null) {
+            return get().retryDiskSave();
+          }
           get().pushToast(toastText().savedToFile(state.fileName), 'success');
           return true;
         }
@@ -1061,6 +1372,7 @@ export function createFinerraStore(
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
+          diskWriteError: null,
           recentFile: {
             source: 'fallback_copy',
             fileName: exported.fileName,
@@ -1086,10 +1398,13 @@ export function createFinerraStore(
         }
 
         const handle = state.fileHandle;
+        let lastRawText: string | null = null;
         const result = await inspectDiskForExternalUpdate({
           readDiskData: async () => {
             const readResult = await readFinerraDataIfPermitted(handle);
-            return readResult ? readResult.data : null;
+            if (!readResult) return null;
+            lastRawText = readResult.rawText;
+            return readResult.data;
           },
           expectedMeta: state.lastSyncedMeta,
           jitterToleranceMs,
@@ -1104,7 +1419,33 @@ export function createFinerraStore(
               detectedAt: resolveNowIso(),
             },
           });
-        } else if (result.status === 'unchanged' && state.newerDiskFile !== null) {
+          return result;
+        }
+
+        if (
+          result.status === 'unchanged' &&
+          state.lastSyncedRaw !== null &&
+          lastRawText !== null &&
+          lastRawText !== state.lastSyncedRaw
+        ) {
+          set({
+            newerDiskFile: {
+              isNewerOnDisk: true,
+              reason: 'content_changed',
+              diskMeta: state.lastSyncedMeta,
+              detectedAt: resolveNowIso(),
+            },
+          });
+          return {
+            status: 'external_change',
+            isNewerOnDisk: true,
+            reason: 'content_changed',
+            diskMeta: state.lastSyncedMeta,
+            diskData: state.data,
+          };
+        }
+
+        if (result.status === 'unchanged' && state.newerDiskFile !== null) {
           set({ newerDiskFile: null });
         }
 
@@ -1124,6 +1465,8 @@ export function createFinerraStore(
           data: readResult.data,
           fileName: readResult.fileName,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
+          lastSyncedRaw: readResult.rawText,
+          diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -1182,6 +1525,8 @@ export function createFinerraStore(
             set({
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
+              lastSyncedRaw: writeResult.rawText,
+              diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,
               isSaving: false,

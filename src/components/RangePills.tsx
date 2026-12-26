@@ -30,7 +30,7 @@ export const RangePills: React.FC<RangePillsProps> = ({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(range)}
-            className={`min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-semibold tabular-nums transition-colors lg:min-h-[32px] ${
+            className={`min-h-[40px] cursor-pointer rounded-full px-3 text-[12px] font-semibold tabular-nums transition-colors min-[960px]:min-h-[32px] ${
               active
                 ? 'bg-pill-active text-pill-active-ink'
                 : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'

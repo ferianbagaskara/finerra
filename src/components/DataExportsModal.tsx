@@ -105,7 +105,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.dataExports.closeAria}
-              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -147,7 +147,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                       pushToast(t.dataExports.saveNewFailed, 'error'),
                     );
                   }}
-                  className="min-h-[44px] cursor-pointer rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate lg:min-h-[40px]"
+                  className="min-h-[44px] cursor-pointer rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate min-[960px]:min-h-[40px]"
                 >
                   {CURRENCY_LIST.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -174,7 +174,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                       );
                       onOpenChange(false);
                     }}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl bg-pill-active px-3.5 py-2.5 text-left text-[13px] font-medium text-pill-active-ink hover:opacity-90 lg:min-h-[40px]"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl bg-pill-active px-3.5 py-2.5 text-left text-[13px] font-medium text-pill-active-ink hover:opacity-90 min-[960px]:min-h-[40px]"
                   >
                     <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{t.dataExports.reconnectFile(fileName)}</span>
@@ -191,7 +191,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                         );
                         onOpenChange(false);
                       }}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                     >
                       <FolderOpen className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                       <span>{t.dataExports.switchOpenLocal}</span>
@@ -204,7 +204,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                         );
                         onOpenChange(false);
                       }}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                     >
                       <Save className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                       <span>{t.dataExports.saveAsNew}</span>
@@ -215,7 +215,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                 >
                   <Upload className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                   <span>{t.dataExports.importJsonBackup}</span>
@@ -227,7 +227,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                     closeActiveDocument();
                     onOpenChange(false);
                   }}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary lg:min-h-[40px]"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:min-h-[40px]"
                 >
                   <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{t.dataExports.closeSwitchFile}</span>
@@ -253,7 +253,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                     }
                     onOpenChange(false);
                   }}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                 >
                   <Download className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                   <span>{t.dataExports.exportJson}</span>
@@ -264,7 +264,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                     exportSnapshotsCsv();
                     onOpenChange(false);
                   }}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                 >
                   <FileSpreadsheet className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                   <span>{t.dataExports.exportSnapshotsCsv}</span>
@@ -275,7 +275,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                     exportSelfDebtCsv();
                     onOpenChange(false);
                   }}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
                 >
                   <FileSpreadsheet className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                   <span>{t.dataExports.exportSelfDebtCsv}</span>

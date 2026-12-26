@@ -108,67 +108,75 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
-      {/* Self-Debt Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        {/* Self-Debt Header */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.selfDebt.title}
           </h1>
-          <p className="mt-0.5 text-[12px] text-ink-muted">{t.selfDebt.subtitle}</p>
+          <p className="text-[12px] text-ink-muted">{t.selfDebt.subtitle}</p>
         </div>
+
+        {/* 4 Full-Amount KPI Cards */}
+        <section
+          aria-label={t.selfDebt.totalsAria}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[960px]:grid-cols-4"
+        >
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">
+                {t.selfDebt.remainingSelfDebt}
+              </h2>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+              <PrivacyValue>
+                {formatCurrency(totals.remainingSelfDebt, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
+              {t.selfDebt.activeItemsCount(totals.activeCount)}
+            </p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">
+                {t.selfDebt.activePurchaseValue}
+              </h2>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+              <PrivacyValue>
+                {formatCurrency(totals.activePurchaseValue, currency, lang)}
+              </PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">{t.selfDebt.originalTotalPrice}</p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.monthlyBurn}</h2>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+              <PrivacyValue>{formatCurrency(totals.monthlyBurn, currency, lang)}</PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">{t.common.thirtyDayEquivalent}</p>
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+            <div className="flex min-h-[20px] items-center">
+              <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.dailyBurn}</h2>
+            </div>
+            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+              <PrivacyValue>{formatCurrency(totals.dailyBurn, currency, lang)}</PrivacyValue>
+            </p>
+            <p className="mt-2 text-[12px] text-ink-muted">{t.selfDebt.linearCountdown}</p>
+          </div>
+        </section>
       </div>
 
-      {/* 4 Full-Amount KPI Cards */}
-      <section
-        aria-label={t.selfDebt.totalsAria}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4"
-      >
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">
-            {t.selfDebt.remainingSelfDebt}
-          </h2>
-          <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
-            <PrivacyValue>
-              {formatCurrency(totals.remainingSelfDebt, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            {t.selfDebt.activeItemsCount(totals.activeCount)}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">
-            {t.selfDebt.activePurchaseValue}
-          </h2>
-          <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
-            <PrivacyValue>
-              {formatCurrency(totals.activePurchaseValue, currency, lang)}
-            </PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">{t.selfDebt.originalTotalPrice}</p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.monthlyBurn}</h2>
-          <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-debt-walnut tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
-            <PrivacyValue>{formatCurrency(totals.monthlyBurn, currency, lang)}</PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">{t.common.thirtyDayEquivalent}</p>
-        </div>
-
-        <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.dailyBurn}</h2>
-          <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
-            <PrivacyValue>{formatCurrency(totals.dailyBurn, currency, lang)}</PrivacyValue>
-          </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">{t.selfDebt.linearCountdown}</p>
-        </div>
-      </section>
-
       {/* Toolbar + Ledger */}
-      <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
+      <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
         <div className="flex flex-col gap-3 pb-4 md:flex-row md:items-center md:justify-between">
           <div
             role="group"

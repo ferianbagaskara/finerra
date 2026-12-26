@@ -12,11 +12,15 @@ import { useThemeStore } from '../store/useThemeStore';
 interface SettingsPopoverProps {
   showCurrency?: boolean;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   showCurrency = false,
   className = '',
+  open: controlledOpen,
+  onOpenChange,
 }) => {
   const { lang, setLanguage, t } = useI18n();
   const theme = useThemeStore((s) => s.theme);
@@ -26,7 +30,12 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   const setCurrency = useFinerraStore((s) => s.setCurrency);
   const pushToast = useFinerraStore((s) => s.pushToast);
 
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setInternalOpen(next);
+  };
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -63,12 +72,12 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => setOpen(!open)}
         aria-label={t.settings.openAria}
         title={t.settings.title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary lg:h-10 lg:w-10 ${className}`}
+        className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10 ${className}`}
       >
         <Settings className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -77,7 +86,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <div
           role="dialog"
           aria-label={t.settings.title}
-          className="fixed right-4 top-[4.75rem] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border-hairline bg-elevated p-4 lg:absolute lg:top-full lg:right-0 lg:mt-2"
+          className="fixed right-4 top-[4.75rem] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border-hairline bg-elevated p-4 min-[960px]:absolute min-[960px]:top-full min-[960px]:right-0 min-[960px]:mt-2"
         >
           <h2 className="text-[14px] font-semibold text-ink-primary">
             {t.settings.title}
@@ -179,7 +188,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                       pushToast(t.dataExports.saveNewFailed, 'error'),
                     );
                   }}
-                  className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate lg:min-h-[40px]"
+                  className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-[40px]"
                 >
                   {CURRENCY_LIST.map((c) => (
                     <option key={c.code} value={c.code}>

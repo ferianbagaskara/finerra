@@ -85,7 +85,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
         type="button"
         disabled={disabled || busy}
         onClick={handleArm}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3.5 py-2 text-[13px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3.5 py-2 text-[13px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50 min-[960px]:min-h-[40px]"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{label}</span>

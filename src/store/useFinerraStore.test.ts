@@ -121,9 +121,20 @@ describe('useFinerraStore', () => {
       kv: fallbackKv,
     });
 
-    const fallbackStore = createFinerraStore({ kv: fallbackKv, today: () => '2026-12-22' });
+    const fallbackStore = createFinerraStore({
+      kv: fallbackKv,
+      tabStorage: {
+        getItem: () => 'insights',
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      today: () => '2026-12-22',
+    });
     await fallbackStore.getState().hydrateStorage();
-    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    // Safe refresh resumes valid browser working copy and last selected tab
+    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
+    expect(fallbackStore.getState().isSwitchingDocument).toBe(false);
+    expect(fallbackStore.getState().activeTab).toBe('insights');
     expect(fallbackStore.getState().recentFile).toEqual({
       source: 'fallback_copy',
       fileName: 'tablet.json',
@@ -133,13 +144,49 @@ describe('useFinerraStore', () => {
     expect(fallbackStore.getState().isDirty).toBe(true);
     expect(fallbackStore.getState().data.meta.revision).toBe(4);
 
+    // Close / Switch retains data and resumeCurrentDocument returns without writes
+    fallbackStore.getState().closeActiveDocument();
+    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    expect(fallbackStore.getState().isSwitchingDocument).toBe(true);
+    expect(fallbackStore.getState().recentFile?.fileName).toBe('tablet.json');
+    fallbackStore.getState().resumeCurrentDocument();
+    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
+    expect(fallbackStore.getState().isSwitchingDocument).toBe(false);
+
+    fallbackStore.getState().closeActiveDocument();
     const continuedFallback = await fallbackStore.getState().continueWithRecentFile();
     expect(continuedFallback).toBe(true);
     expect(fallbackStore.getState().isDocumentOpen).toBe(true);
 
-    fallbackStore.getState().closeActiveDocument();
-    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
-    expect(fallbackStore.getState().recentFile?.fileName).toBe('tablet.json');
+    // Granted persisted handle auto-resumes with zero writes on boot
+    const grantedKv = createMemoryKvStore();
+    const grantedData = makeTestData(9);
+    const grantedMock = createMockHandle(grantedData, 'granted');
+    await savePersistedFileHandle(grantedMock.handle, grantedKv);
+    await savePersistedFileHandleMeta(
+      { fileName: 'finance-data.json', lastOpenedAt: '2026-12-22T09:00:00.000Z' },
+      grantedKv,
+    );
+    const grantedHost: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [grantedMock.handle]),
+      showSaveFilePicker: vi.fn(async () => grantedMock.handle),
+    };
+    const grantedStore = createFinerraStore({
+      kv: grantedKv,
+      host: grantedHost,
+      tabStorage: {
+        getItem: () => 'wealth',
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      today: () => '2026-12-22',
+    });
+    await grantedStore.getState().hydrateStorage();
+    expect(grantedStore.getState().isDocumentOpen).toBe(true);
+    expect(grantedStore.getState().activeTab).toBe('wealth');
+    expect(grantedStore.getState().data.meta.revision).toBe(9);
+    expect(grantedStore.getState().lastSyncedRaw).toBe(JSON.stringify(grantedData, null, 2));
+    expect(grantedMock.createWritable).not.toHaveBeenCalled();
 
     const fsKv = createMemoryKvStore();
     const diskData = makeTestData(7);
@@ -571,5 +618,77 @@ describe('useFinerraStore', () => {
     expect(fallbackDownload).toHaveBeenCalledTimes(1);
     expect(fallbackStore.getState().isDirty).toBe(false);
     expect(fallbackStore.getState().toasts[0]?.message).toBe('Saved to finance-data.json');
+  });
+
+  it('preserves dirty working copy in IndexedDB on failed disk write and recovers via retryDiskSave', async () => {
+    const kv = createMemoryKvStore();
+    const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
+    let content = `${JSON.stringify(initial, null, 2)}\n`;
+    let shouldFailWrite = true;
+
+    const handle: FileHandleLike = {
+      kind: 'file',
+      name: 'finance-data.json',
+      async getFile() {
+        return new File([content], 'finance-data.json', {
+          type: 'application/json',
+          lastModified: 1_700_000_000_000,
+        });
+      },
+      createWritable: vi.fn(async () => {
+        let buffer = '';
+        return {
+          async write(chunk: string | Blob | BufferSource) {
+            if (shouldFailWrite) throw new Error('Disk I/O failure');
+            buffer = typeof chunk === 'string' ? chunk : '';
+          },
+          async close() {
+            content = buffer;
+          },
+          async abort() {},
+        };
+      }),
+      async queryPermission() {
+        return 'granted';
+      },
+      async requestPermission() {
+        return 'granted';
+      },
+    };
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [handle]),
+      showSaveFilePicker: vi.fn(async () => handle),
+    };
+
+    const store = createFinerraStore({
+      kv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T12:00:00.000Z',
+    });
+    await store.getState().openLocalFile();
+
+    await expect(
+      store.getState().createAccount({
+        id: 'acc-retry',
+        name: 'Retry Bank',
+        tier: 'full_liquid',
+        initialBalance: 500_000,
+      }),
+    ).rejects.toThrow('Disk I/O failure');
+
+    expect(store.getState().isDirty).toBe(true);
+    expect(store.getState().diskWriteError).toBe('Disk I/O failure');
+    expect(store.getState().data.accounts.some((a) => a.id === 'acc-retry')).toBe(true);
+
+    // Retry after disk recovers
+    shouldFailWrite = false;
+    const saved = await store.getState().retryDiskSave();
+    expect(saved).toBe(true);
+    expect(store.getState().isDirty).toBe(false);
+    expect(store.getState().diskWriteError).toBeNull();
+    expect(JSON.parse(content).accounts.some((a: { id: string }) => a.id === 'acc-retry')).toBe(
+      true,
+    );
   });
 });

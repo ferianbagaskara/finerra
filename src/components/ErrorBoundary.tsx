@@ -88,7 +88,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <section
           role="alert"
           aria-labelledby="error-boundary-title"
-          className="w-full max-w-[520px] rounded-2xl border border-border-hairline bg-surface p-6 md:rounded-3xl md:p-8"
+          className="w-full max-w-[560px] rounded-2xl border border-border-hairline bg-surface p-5 min-[960px]:rounded-3xl min-[960px]:p-8"
         >
           <div className="flex items-start gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-delta-down">
@@ -123,7 +123,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               type="button"
               disabled={isBusy}
               onClick={this.handleReload}
-              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cta-marigold px-4 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-[40px]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{copy.reloadApp}</span>
@@ -132,7 +132,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               type="button"
               disabled={isBusy}
               onClick={() => void this.handleRefreshCache()}
-              className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-elevated"
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -156,10 +156,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               type="button"
               disabled={isBusy}
               onClick={() => void this.handleResetBrowserData()}
-              className={`mt-3 inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`mt-3 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors disabled:opacity-60 min-[960px]:min-h-[40px] ${
                 this.state.confirmResetArmed
                   ? 'border-delta-down bg-delta-down text-white hover:opacity-90 dark:text-ink-on-bright'
-                  : 'border-border-hairline bg-surface text-delta-down hover:bg-canvas dark:hover:bg-elevated'
+                  : 'border-border-hairline bg-elevated text-delta-down hover:bg-subtle'
               }`}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

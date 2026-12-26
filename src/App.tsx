@@ -90,6 +90,20 @@ export function App() {
 
   useEffect(() => {
     if (!isDocumentOpen) {
+      document.title = 'Finerra';
+      return;
+    }
+    const labelMap = {
+      overview: 'Overview',
+      wealth: 'Wealth',
+      self_debt: 'Self-Debt',
+      insights: 'Insights',
+    } as const;
+    document.title = `${labelMap[activeTab]} · Finerra`;
+  }, [activeTab, isDocumentOpen]);
+
+  useEffect(() => {
+    if (!isDocumentOpen) {
       setBulkUpdateOpen(false);
       setDataExportsOpen(false);
       setAccountModal({ open: false, account: null });
