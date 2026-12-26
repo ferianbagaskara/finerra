@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 17 — Erra Standard Conformance (Complete)
+**Current Phase:** Phase 18 — v1.5.0 Data Safety & Security Hardening (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-26
@@ -57,13 +57,13 @@
 - [x] **Phase 14: Rebrand to Finerra** — Subpath/PWA/manifest `/finerra/`, Title Case `Finerra` wordmark & copy, `Ga Bikin Sial Finansial` ID catchphrase, zero-legacy `finerra-*` / `finerra-local-db` storage, scoped recovery, and updated docs/tests.
 - [x] **Phase 15: All Rights Reserved** — Removed `LICENSE`, set `private: true` / `license: "UNLICENSED"`, updated EN/ID footers (`© 2026 Ferian Bagaskara`), tests, `README.md`, `AGENTS.md`, and `docs/PROGRESS.md`.
 - [x] **Phase 16: Erra Design System Alignment** — Shared neutral tokens, `1200px` container, `82px` header, `50px` pill nav, floating mobile dock, `52px` table rows, `560px` forms, viewport-clamped dropdowns, and `docs/DESIGN.md`.
-- [x] **Phase 17: Erra Standard Conformance** — Upgraded `vitest` to `^5.1.2` (0 critical/prod vulns; `npm ci` green), added fail-closed exact raw UTF-8 baseline checks + exclusive staging + verified disk readback + `DiskWriteErrorBanner`, safe refresh/resume (`finerra-active-tab` + zero boot writes), centered `560px` Welcome/Switch gate w/ zero-write resume, `min-[960px]:` desktop breakpoint, exact `y=128px` / `min-h-[156px]` desktop KPIs, `20px/600` headings, standardized `FileStatusPill` labels, `scripts/check-quality.mjs`, `scripts/verify-browser.mjs` (`playwright-core`), and synced docs/skills/README.
+- [x] **Phase 17: Erra Standard Conformance** — Upgraded `vitest` to `^5.1.2`, added fail-closed exact raw UTF-8 baseline checks + exclusive staging + readback verification + `DiskWriteErrorBanner`, safe refresh/resume (`finerra-active-tab`), centered `560px` Welcome/Switch gate, `min-[960px]:` breakpoint, `y=128px` / `min-h-[156px]` KPIs, `scripts/check-quality.mjs`, `scripts/verify-browser.mjs`, and synced docs.
+- [x] **Phase 18: v1.5.0 Data Safety & Security Hardening** — Single-transaction atomic IndexedDB working copies (`runAtomic`, `StaleWorkingCopyError`, `PREVIOUS_WORKING_COPY_KEY`), delayed-save epoch/seq guard, validate-before-mutate imports + 560px `ReplaceDocumentDialog`, zero-write Close/Resume, `NonEmptyTargetFileError` on Create/Save As New, non-destructive `legacy.ts` FINANS migration, strict RFC 8259 duplicate-key scanner + duplicate-ID/orphan-ref validation + Zod `jitless: true`, `assetsInlineLimit: 0` font files, exact cache-name ownership, CSP assertions & CI `verify:browser` gate.
 
 ## Verification Snapshot
-- `npm ci`: pass (0 critical/high; 4 moderate dev-only `glob`/`minimatch` pinned by `vite-plugin-pwa` → `workbox-build@7.4.1`)
-- `npm audit --omit=dev`: pass (0 vulnerabilities)
+- `npm ci`: pass (`npm audit --omit=dev`: 0 vulnerabilities; full audit: 0 critical/high, 4 moderate dev-only `glob`/`minimatch` pinned upstream by `workbox-build@7.4.1`)
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm run lint`: pass (`scripts/check-quality.mjs`, 51 src + 1 public script, CSP, invariants, `PROGRESS.md` <= 80 lines)
-- `npm test`: pass (17 test files, 117 tests passed on Vitest `5.1.2`)
-- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1419.29 KiB, entry `index-DgoToN8P.js` `134.24 kB` / `36.82 kB` gzip)
-- `npm run verify:browser`: pass (13/13 checks across Light/Dark × 320/390/768/960/1440px, exact `y=128px` / `156px` KPIs, `560px` Welcome & dialogs, keyboard/popover flows, refresh/resume, legacy upgrade, corrupt recovery, boot-fallback sibling isolation, conflict/failed-write/bad-readback/permission-denied FS regressions)
+- `npm run lint`: pass (`scripts/check-quality.mjs`, 53 src + 1 public script, CSP, invariants, `PROGRESS.md` <= 80 lines)
+- `npm test`: pass (17 test files, 128 tests passed on Vitest `5.1.2`)
+- `npm run build`: pass (`vite build`, 69 PWA precache entries, 1442.45 KiB, 0 inlined font data URIs, 16 `.woff2` precached)
+- `npm run verify:browser`: pass (16/16 checks, 0 CSP violations, 0 page errors, 0 external requests, Light/Dark × 320/390/768/960/1440px, exact `y=128px` / `156px` KPIs, `560px` Welcome & dialogs, dirty replacement confirm/cancel, invalid import preservation, nonempty Create New refusal, sibling `'finerra'` cache isolation, FS regressions)

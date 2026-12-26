@@ -50,7 +50,7 @@ Clean, calm, approachable software craft built on the shared **Erra Design Syste
   - Card padding: `20px` desktop (`min-[960px]:p-5`), `16px` mobile (`p-4`).
   - Controls: `40px` height on desktop (`>= 960px`), `>= 44px` minimum touch targets below `960px`.
   - Table rows: `48–56px` minimum (`h-[52px]` body rows, `h-12` footer rows).
-  - Standard forms, dialogs, Welcome & Switch panels: `max-w-[560px]` (`ConnectionGate`, `AccountModal`, `SelfDebtModal`, `DataExportsModal`, `BulkUpdateDrawer`, `ErrorBoundary`).
+  - Standard forms, dialogs, Welcome & Switch panels: `max-w-[560px]` (`ConnectionGate`, `AccountModal`, `SelfDebtModal`, `DataExportsModal`, `BulkUpdateDrawer`, `ReplaceDocumentDialog`, `ErrorBoundary`).
 - **Radii:**
   - Cards & Dialogs: `rounded-3xl` (`24px`) desktop (`>= 960px`), `rounded-2xl` (`16px`) mobile.
   - Floating Nav Dock, Buttons, Popover Segments & Filter Pills: `rounded-full`.

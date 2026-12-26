@@ -227,9 +227,38 @@ describe('useFinerraStore', () => {
   it('creates empty files cleanly in both file system and fallback modes and validates drops', async () => {
     const fsKv = createMemoryKvStore();
     const initialMock = createMockHandle(makeTestData(), 'granted');
+    let emptyContent = '';
+    const emptySaveHandle: FileHandleLike = {
+      kind: 'file',
+      name: 'finance-data.json',
+      async getFile() {
+        return new File([emptyContent], 'finance-data.json', {
+          type: 'application/json',
+          lastModified: 1_700_000_000_000,
+        });
+      },
+      createWritable: vi.fn(async () => {
+        let buffer = '';
+        return {
+          async write(chunk: string | Blob | BufferSource) {
+            buffer = typeof chunk === 'string' ? chunk : '';
+          },
+          async close() {
+            emptyContent = buffer;
+          },
+          async abort() {},
+        };
+      }),
+      async queryPermission() {
+        return 'granted';
+      },
+      async requestPermission() {
+        return 'granted';
+      },
+    };
     const host: FilePickerHost = {
       showOpenFilePicker: vi.fn(async () => [initialMock.handle]),
-      showSaveFilePicker: vi.fn(async () => initialMock.handle),
+      showSaveFilePicker: vi.fn(async () => emptySaveHandle),
     };
     const fsStore = createFinerraStore({
       kv: fsKv,
@@ -242,7 +271,7 @@ describe('useFinerraStore', () => {
     expect(createdFs).toBe(true);
     expect(fsStore.getState().isDocumentOpen).toBe(true);
     expect(fsStore.getState().isDirty).toBe(false);
-    expect(initialMock.getDiskData()).toEqual({
+    expect(JSON.parse(emptyContent)).toEqual({
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T12:00:00.000Z', currency: 'IDR' },
       accounts: [],
@@ -690,5 +719,164 @@ describe('useFinerraStore', () => {
     expect(JSON.parse(content).accounts.some((a: { id: string }) => a.id === 'acc-retry')).toBe(
       true,
     );
+  });
+
+  it('rejects stale second-tab fallback writes without overwriting newer revisions or reporting Saved', async () => {
+    const kv = createMemoryKvStore();
+    const seed = makeTestData(1, '2026-12-22T09:00:00.000Z');
+    await markFallbackDirty(seed, {
+      fileName: 'finance-data.json',
+      nowIso: '2026-12-22T09:00:00.000Z',
+      kv,
+    });
+
+    const tabA = createFinerraStore({
+      kv,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T10:00:00.000Z',
+    });
+    const tabB = createFinerraStore({
+      kv,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T10:05:00.000Z',
+    });
+
+    await tabA.getState().hydrateStorage();
+    await tabB.getState().hydrateStorage();
+
+    await tabA.getState().createAccount({
+      id: 'acc-tab-a',
+      name: 'Tab A Bank',
+      tier: 'full_liquid',
+    });
+    expect(tabA.getState().data.meta.revision).toBe(2);
+
+    await expect(
+      tabB.getState().createAccount({
+        id: 'acc-tab-b',
+        name: 'Tab B Bank',
+        tier: 'full_liquid',
+      }),
+    ).rejects.toMatchObject({ name: 'StaleWorkingCopyError' });
+
+    expect(tabB.getState().conflict?.reason).toBe('stale_tab');
+    expect(tabB.getState().hasUnpersistedEdits).toBe(true);
+    expect(tabB.getState().isDirty).toBe(true);
+
+    // Reloading Tab B pulls Tab A's newer revision cleanly
+    await tabB.getState().reloadFromDisk();
+    expect(tabB.getState().conflict).toBeNull();
+    expect(tabB.getState().data.accounts.some((a) => a.id === 'acc-tab-a')).toBe(true);
+    expect(tabB.getState().data.accounts.some((a) => a.id === 'acc-tab-b')).toBe(false);
+  });
+
+  it('validates invalid imports before mutating active handle and requires confirmation for dirty replacement', async () => {
+    const {
+      loadFallbackWorkingCopy,
+      loadPersistedFileHandle,
+      loadPreviousWorkingCopy,
+    } = await import('../storage/fallback').then(async (fb) => {
+      const fs = await import('../storage/fileSystem');
+      return {
+        loadFallbackWorkingCopy: fb.loadFallbackWorkingCopy,
+        loadPreviousWorkingCopy: fb.loadPreviousWorkingCopy,
+        loadPersistedFileHandle: fs.loadPersistedFileHandle,
+      };
+    });
+
+    const kv = createMemoryKvStore();
+    const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
+    const mock = createMockHandle(initial, 'granted');
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [mock.handle]),
+      showSaveFilePicker: vi.fn(async () => mock.handle),
+    };
+    const store = createFinerraStore({
+      kv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T12:00:00.000Z',
+    });
+
+    await store.getState().openLocalFile();
+    expect(store.getState().fileHandle).toBe(mock.handle);
+
+    // Invalid JSON import (duplicate key) must preserve active data AND persisted file handle
+    const dupJson = JSON.stringify(makeTestData(5)).replace(
+      '"schemaVersion":1',
+      '"schemaVersion":1,"schemaVersion":1',
+    );
+    await expect(store.getState().importFallbackJson(dupJson)).rejects.toThrow(/duplicate key/i);
+    expect(store.getState().fileHandle).toBe(mock.handle);
+    expect(await loadPersistedFileHandle(kv)).toBe(mock.handle);
+
+    // Dirty state: importing valid alternate file stages preview confirmation
+    await store.getState().disconnectLocalFile();
+    const setSpy = vi.spyOn(kv, 'set');
+    const delSpy = vi.spyOn(kv, 'del');
+    await store.getState().importFallbackJson(JSON.stringify(makeTestData(2)));
+    setSpy.mockClear();
+    delSpy.mockClear();
+
+    // Close / Resume without edits performs ZERO kv writes or deletes
+    store.getState().closeActiveDocument();
+    store.getState().resumeCurrentDocument();
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(delSpy).not.toHaveBeenCalled();
+
+    // Make dirty, then try to import another valid file -> stages pendingReplacement
+    await store.getState().createAccount({
+      id: 'acc-dirty',
+      name: 'Unsaved Bank',
+      tier: 'full_liquid',
+    });
+    const replacement = {
+      ...makeTestData(1),
+      accounts: [{ id: 'acc-new', name: 'New Imported Bank', tier: 'full_liquid' as const }],
+      snapshots: [{ id: 's-new', accountId: 'acc-new', date: '2026-12-22', balance: 1_000 }],
+    };
+    const appliedImmediately = await store.getState().importFallbackJson(
+      JSON.stringify(replacement),
+    );
+    expect(appliedImmediately).toBe(false);
+    expect(store.getState().pendingReplacement?.accountCount).toBe(1);
+    expect(store.getState().data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
+
+    // Cancel preserves dirty copy
+    store.getState().cancelPendingReplacement();
+    expect(store.getState().pendingReplacement).toBeNull();
+    expect(store.getState().data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
+
+    // Stage again and confirm -> replaces while saving previous copy durably
+    await store.getState().importFallbackJson(JSON.stringify(replacement));
+    expect(await store.getState().confirmPendingReplacement()).toBe(true);
+    expect(store.getState().data.accounts[0]?.id).toBe('acc-new');
+    const prev = await loadPreviousWorkingCopy(kv);
+    expect(prev?.record.data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
+    expect((await loadFallbackWorkingCopy(kv))?.data.accounts[0]?.id).toBe('acc-new');
+  });
+
+  it('refuses nonempty target files on saveAsNewLocalFile while preserving active handle', async () => {
+    const kv = createMemoryKvStore();
+    const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
+    const activeMock = createMockHandle(initial, 'granted');
+    const occupiedMock = createMockHandle(makeTestData(9, '2026-12-23T00:00:00.000Z'), 'granted');
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [activeMock.handle]),
+      showSaveFilePicker: vi.fn(async () => occupiedMock.handle),
+    };
+    const store = createFinerraStore({
+      kv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T12:00:00.000Z',
+    });
+
+    await store.getState().openLocalFile();
+    await expect(store.getState().saveAsNewLocalFile('occupied.json')).rejects.toMatchObject({
+      name: 'NonEmptyTargetFileError',
+    });
+    expect(store.getState().fileHandle).toBe(activeMock.handle);
+    expect(occupiedMock.getDiskData().meta.revision).toBe(9);
   });
 });

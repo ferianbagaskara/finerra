@@ -95,8 +95,14 @@ describe('Finerra-scoped recovery & sibling-app isolation', () => {
     expect(isFinerraCacheName('finerra-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
     expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
     expect(isFinerraCacheName('finerra-runtime')).toBe(true);
+    expect(isFinerraCacheName('finerra')).toBe(true);
     expect(isFinerraCacheName('gimme-cache-v1')).toBe(false);
     expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/gimme/')).toBe(false);
+    // Strict ownership: never match unrelated sibling caches that only contain 'finerra' as a substring
+    expect(isFinerraCacheName('sibling-finerra-notes')).toBe(false);
+    expect(isFinerraCacheName('not-finerra-cache')).toBe(false);
+    expect(isFinerraCacheName('myfinerra-v1')).toBe(false);
+    expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/other-finerra/')).toBe(false);
 
     const origin = 'https://ferianbagaskara.github.io';
     expect(isFinerraServiceWorkerScope(`${origin}/finerra/`, origin)).toBe(true);
@@ -616,5 +622,59 @@ describe('registerPreloadErrorRecovery', () => {
     };
     expect(readStoredActiveTab(blocked)).toBe('overview');
     expect(() => writeStoredActiveTab('wealth', blocked)).not.toThrow();
+  });
+
+  it('discovers and non-destructively migrates legacy FINANS working copy with verification', async () => {
+    const {
+      inspectLegacyWorkingCopy,
+      LEGACY_FALLBACK_WORKING_COPY_KEY,
+      migrateLegacyWorkingCopyVerified,
+    } = await import('./legacy');
+    const legacyKv = createMemoryKvStore();
+    const targetKv = createMemoryKvStore();
+    const legacyRecord = {
+      data: {
+        schemaVersion: 1,
+        meta: { revision: 4, updatedAt: '2026-01-10T00:00:00.000Z' },
+        accounts: [{ id: 'leg-1', name: 'Legacy Bank', tier: 'full_liquid' as const }],
+        snapshots: [{ id: 'ls-1', accountId: 'leg-1', date: '2026-01-10', balance: 7_500_000 }],
+        selfDebtItems: [],
+      },
+      isDirty: true,
+      fileName: 'legacy-finance.json',
+      lastSavedAt: '2026-01-10T00:00:00.000Z',
+    };
+    await legacyKv.set(LEGACY_FALLBACK_WORKING_COPY_KEY, legacyRecord);
+
+    const inspected = await inspectLegacyWorkingCopy({ legacyKv });
+    expect(inspected?.fileName).toBe('legacy-finance.json');
+    expect(inspected?.data.meta.currency).toBe('IDR');
+
+    // Interrupted migration leaves legacy copy untouched and target clean
+    const failingTargetKv: KeyValueStore = {
+      async get() {
+        return undefined;
+      },
+      async set() {
+        throw new Error('Quota exceeded');
+      },
+      async del() {},
+    };
+    await expect(
+      migrateLegacyWorkingCopyVerified({ legacy: inspected!, targetKv: failingTargetKv }),
+    ).rejects.toThrow('Quota exceeded');
+    expect(await legacyKv.get(LEGACY_FALLBACK_WORKING_COPY_KEY)).toEqual(legacyRecord);
+
+    // Verified migration succeeds via store action while keeping legacy record intact
+    const store = createFinerraStore({ kv: targetKv, legacyKv });
+    await store.getState().hydrateStorage();
+    expect(store.getState().isDocumentOpen).toBe(false);
+    expect(store.getState().legacyRecoverableCopy?.fileName).toBe('legacy-finance.json');
+
+    await store.getState().importLegacyWorkingCopy();
+    expect(store.getState().isDocumentOpen).toBe(true);
+    expect(store.getState().data.accounts[0]?.name).toBe('Legacy Bank');
+    expect(await legacyKv.get(LEGACY_FALLBACK_WORKING_COPY_KEY)).toEqual(legacyRecord);
+    expect((await loadFallbackWorkingCopy(targetKv))?.data.accounts[0]?.name).toBe('Legacy Bank');
   });
 });

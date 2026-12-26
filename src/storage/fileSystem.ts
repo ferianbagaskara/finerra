@@ -59,6 +59,22 @@ export class FilePermissionError extends Error {
   }
 }
 
+export class NonEmptyTargetFileError extends Error {
+  readonly code = 'NON_EMPTY_TARGET_FILE' as const;
+  readonly fileName: string;
+  readonly byteLength: number;
+
+  constructor(fileName: string, byteLength: number) {
+    super(
+      `Choose a new empty file; "${fileName}" already contains data (${byteLength} bytes).`,
+    );
+    this.name = 'NonEmptyTargetFileError';
+    this.fileName = fileName;
+    this.byteLength = byteLength;
+    Object.setPrototypeOf(this, NonEmptyTargetFileError.prototype);
+  }
+}
+
 export interface FilePickerTypeOption {
   description?: string;
   accept: Record<string, string[]>;
@@ -537,6 +553,7 @@ export async function writeFinerraDataWithConflictGuard(params: {
 export async function pickExistingFinerraFile(options?: {
   host?: FilePickerHost;
   kv?: KeyValueStore;
+  persistHandle?: boolean;
 }): Promise<{
   handle: FileHandleLike;
   data: FinerraData;
@@ -568,7 +585,9 @@ export async function pickExistingFinerraFile(options?: {
   }
 
   const readResult = await readFinerraDataFromHandle(handle);
-  await savePersistedFileHandle(handle, options?.kv);
+  if (options?.persistHandle !== false) {
+    await savePersistedFileHandle(handle, options?.kv);
+  }
 
   return {
     handle,
@@ -583,6 +602,8 @@ export async function pickSaveFinerraFile(
     kv?: KeyValueStore;
     suggestedName?: string;
     requireEmpty?: boolean;
+    allowOverwriteExisting?: boolean;
+    persistHandle?: boolean;
   },
 ): Promise<{
   handle: FileHandleLike;
@@ -609,17 +630,27 @@ export async function pickSaveFinerraFile(
     throw err;
   }
 
-  if (options?.requireEmpty) {
+  const enforceEmpty = options?.allowOverwriteExisting
+    ? false
+    : (options?.requireEmpty ?? true);
+
+  if (enforceEmpty) {
     const existing = await readRawTextFromHandle(handle);
     if (existing.rawText.length !== 0) {
-      throw new Error('Choose a new empty file; the selected file already contains data.');
+      throw new NonEmptyTargetFileError(
+        existing.fileName || handle.name,
+        new TextEncoder().encode(existing.rawText).byteLength,
+      );
     }
   }
 
   const writeResult = await writeRawFinerraDataToHandle(handle, initialData, {
     requestPermission: true,
+    ...(enforceEmpty ? { expectedRaw: '' } : {}),
   });
-  await savePersistedFileHandle(handle, options?.kv);
+  if (options?.persistHandle !== false) {
+    await savePersistedFileHandle(handle, options?.kv);
+  }
 
   return {
     handle,
@@ -685,6 +716,7 @@ export async function openDroppedFileHandle(
   options?: {
     kv?: KeyValueStore;
     nowIso?: string;
+    persistHandle?: boolean;
   },
 ): Promise<
   | {
@@ -705,13 +737,15 @@ export async function openDroppedFileHandle(
   const readResult = await readFinerraDataFromHandle(handle);
   const permission = await requestFileHandlePermission(handle, 'readwrite');
   if (permission === 'granted') {
-    const kv = options?.kv;
-    const nowIso = options?.nowIso ?? new Date().toISOString();
-    await savePersistedFileHandle(handle, kv);
-    await savePersistedFileHandleMeta(
-      { fileName: readResult.fileName, lastOpenedAt: nowIso },
-      kv,
-    );
+    if (options?.persistHandle !== false) {
+      const kv = options?.kv;
+      const nowIso = options?.nowIso ?? new Date().toISOString();
+      await savePersistedFileHandle(handle, kv);
+      await savePersistedFileHandleMeta(
+        { fileName: readResult.fileName, lastOpenedAt: nowIso },
+        kv,
+      );
+    }
     return {
       mode: 'file_system',
       handle,

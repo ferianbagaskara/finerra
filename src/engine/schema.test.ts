@@ -238,4 +238,91 @@ describe('schema', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('rejects duplicate JSON object keys (including nested and unicode-escaped duplicates)', () => {
+    const valid = JSON.stringify({
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
+      accounts: [{ id: 'acc-1', name: 'BCA', tier: 'full_liquid' }],
+      snapshots: [],
+      selfDebtItems: [],
+    });
+
+    const topLevelDup = valid.replace('"schemaVersion":1', '"schemaVersion":1,"schemaVersion":1');
+    expect(() => parseUntrustedFinerraJson(topLevelDup, 'dup-top.json')).toThrow(
+      /duplicate key "schemaVersion"/i,
+    );
+
+    const nestedDup = valid.replace('"currency":"IDR"', '"currency":"IDR","currency":"USD"');
+    expect(() => parseUntrustedFinerraJson(nestedDup, 'dup-nested.json')).toThrow(
+      /duplicate key "currency"/i,
+    );
+
+    const unicodeDup = valid.replace('"name":"BCA"', '"name":"BCA","n\\u0061me":"Mandiri"');
+    expect(() => parseUntrustedFinerraJson(unicodeDup, 'dup-unicode.json')).toThrow(
+      /duplicate key "name"/i,
+    );
+  });
+
+  it('rejects duplicate IDs and orphan snapshot accountId references', () => {
+    const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
+    const acc = { id: 'acc-1', name: 'BCA', tier: 'full_liquid' as const };
+
+    expect(
+      safeParseFinerraData({ ...base, accounts: [acc, { ...acc, name: 'Duplicate' }] }).success,
+    ).toBe(false);
+
+    expect(
+      safeParseFinerraData({
+        ...base,
+        accounts: [acc],
+        snapshots: [
+          { id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 100 },
+          { id: 's-1', accountId: 'acc-1', date: '2026-12-23', balance: 200 },
+        ],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      safeParseFinerraData({
+        ...base,
+        accounts: [acc],
+        snapshots: [
+          { id: 's-orphan', accountId: 'missing-acc', date: '2026-12-22', balance: 100 },
+        ],
+      }).success,
+    ).toBe(false);
+
+    const item = {
+      id: 'sd-1',
+      name: 'Phone',
+      purchasePrice: 10_000_000,
+      boughtDate: '2026-01-01',
+      refreshDate: '2027-01-01',
+    };
+    expect(
+      safeParseFinerraData({ ...base, selfDebtItems: [item, { ...item, name: 'Dup' }] }).success,
+    ).toBe(false);
+  });
+
+  it('preserves raw snapshot notes without silent trimming and keeps Zod jitless enabled', async () => {
+    const { z } = await import('zod');
+    expect(z.config().jitless).toBe(true);
+
+    const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
+    const parsed = parseFinerraData({
+      ...base,
+      accounts: [{ id: 'acc-1', name: 'BCA', tier: 'full_liquid' }],
+      snapshots: [
+        {
+          id: 's-1',
+          accountId: 'acc-1',
+          date: '2026-12-22',
+          balance: 100,
+          note: '  keep raw  ',
+        },
+      ],
+    });
+    expect(parsed.snapshots[0]?.note).toBe('  keep raw  ');
+  });
 });

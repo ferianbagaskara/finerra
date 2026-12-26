@@ -33,11 +33,21 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint and security checks
+        run: npm run lint
+
       - name: Run unit tests
         run: npm test
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Verify browser regressions and CSP
+        run: |
+          if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/chromium ] && [ ! -x /usr/bin/chromium-browser ]; then
+            npx playwright-core install chromium
+          fi
+          npm run verify:browser
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -7,6 +7,10 @@ import {
 import { isValidISODate } from './dates';
 import type { FinerraData } from './types';
 
+// Disable Zod v4 JIT (`new Function`) BEFORE any schema is created so strict CSP
+// (`script-src 'self'`, no `'unsafe-eval'`) never triggers eval warnings.
+z.config({ jitless: true });
+
 export const MAX_FINERRA_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_FINERRA_AMOUNT = 1e15;
 export const MAX_SNAPSHOT_NOTE_LENGTH = 200;
@@ -63,7 +67,156 @@ const AccountSchema = z.looseObject({
   createdAt: ISODateSchema.optional(),
 });
 
-const SnapshotNoteSchema = z.string().trim().max(MAX_SNAPSHOT_NOTE_LENGTH);
+/**
+ * Scans raw RFC 8259 JSON text and rejects duplicate object member names at any
+ * nesting depth (decoding escape sequences so `"\u0061"` and `"a"` collide).
+ */
+export function assertNoDuplicateJsonKeys(
+  rawText: string,
+  sourceLabel?: string,
+): void {
+  const len = rawText.length;
+  let i = 0;
+
+  type Container =
+    | { kind: 'object'; keys: Set<string>; expect: 'key_or_end' | 'colon' | 'value' | 'comma_or_end' }
+    | { kind: 'array'; expect: 'value_or_end' | 'comma_or_end' };
+
+  const stack: Container[] = [];
+
+  const fail = (message: string): never => {
+    const label = sourceLabel ? ` in "${sourceLabel}"` : '';
+    throw new Error(`Invalid JSON${label}: ${message}`);
+  };
+
+  const readStringToken = (): string => {
+    const start = i;
+    i += 1; // skip opening quote
+    while (i < len) {
+      const ch = rawText.charCodeAt(i);
+      if (ch === 0x5c /* \ */) {
+        i += 2;
+        continue;
+      }
+      if (ch === 0x22 /* " */) {
+        i += 1;
+        const token = rawText.slice(start, i);
+        try {
+          return JSON.parse(token) as string;
+        } catch {
+          return fail('Invalid string escape sequence');
+        }
+      }
+      if (ch < 0x20) {
+        return fail('Unescaped control character in string');
+      }
+      i += 1;
+    }
+    return fail('Unterminated string');
+  };
+
+  const skipPrimitive = () => {
+    while (i < len) {
+      const ch = rawText.charCodeAt(i);
+      if (
+        ch === 0x20 ||
+        ch === 0x09 ||
+        ch === 0x0a ||
+        ch === 0x0d ||
+        ch === 0x2c ||
+        ch === 0x5d ||
+        ch === 0x7d ||
+        ch === 0x3a
+      ) {
+        break;
+      }
+      i += 1;
+    }
+  };
+
+  const markValueComplete = () => {
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (top.kind === 'object' && top.expect === 'value') {
+      top.expect = 'comma_or_end';
+    } else if (top.kind === 'array' && top.expect === 'value_or_end') {
+      top.expect = 'comma_or_end';
+    }
+  };
+
+  while (i < len) {
+    const ch = rawText.charCodeAt(i);
+    if (ch === 0x20 || ch === 0x09 || ch === 0x0a || ch === 0x0d) {
+      i += 1;
+      continue;
+    }
+
+    const top = stack[stack.length - 1];
+
+    if (ch === 0x7b /* { */) {
+      stack.push({ kind: 'object', keys: new Set(), expect: 'key_or_end' });
+      i += 1;
+      continue;
+    }
+    if (ch === 0x5b /* [ */) {
+      stack.push({ kind: 'array', expect: 'value_or_end' });
+      i += 1;
+      continue;
+    }
+    if (ch === 0x7d /* } */) {
+      if (top?.kind !== 'object') {
+        fail('Unexpected "}"');
+      }
+      stack.pop();
+      i += 1;
+      markValueComplete();
+      continue;
+    }
+    if (ch === 0x5d /* ] */) {
+      if (top?.kind !== 'array') {
+        fail('Unexpected "]"');
+      }
+      stack.pop();
+      i += 1;
+      markValueComplete();
+      continue;
+    }
+    if (ch === 0x3a /* : */) {
+      if (top?.kind === 'object' && top.expect === 'colon') {
+        top.expect = 'value';
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === 0x2c /* , */) {
+      if (top?.kind === 'object') {
+        top.expect = 'key_or_end';
+      } else if (top?.kind === 'array') {
+        top.expect = 'value_or_end';
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === 0x22 /* " */) {
+      const decoded = readStringToken();
+      if (top?.kind === 'object' && top.expect === 'key_or_end') {
+        if (top.keys.has(decoded)) {
+          fail(`duplicate key "${decoded}"`);
+        }
+        top.keys.add(decoded);
+        top.expect = 'colon';
+      } else {
+        markValueComplete();
+      }
+      continue;
+    }
+
+    skipPrimitive();
+    markValueComplete();
+  }
+}
+
+const SnapshotNoteSchema = z.string().max(MAX_SNAPSHOT_NOTE_LENGTH);
 
 const SnapshotSchema = z.looseObject({
   id: z.string().min(1),
@@ -98,13 +251,61 @@ const SelfDebtItemSchema = z
     },
   );
 
-export const FinerraDataSchema = z.looseObject({
-  schemaVersion: z.literal(1),
-  meta: FinerraMetaSchema,
-  accounts: z.array(AccountSchema),
-  snapshots: z.array(SnapshotSchema),
-  selfDebtItems: z.array(SelfDebtItemSchema),
-});
+export const FinerraDataSchema = z
+  .looseObject({
+    schemaVersion: z.literal(1),
+    meta: FinerraMetaSchema,
+    accounts: z.array(AccountSchema),
+    snapshots: z.array(SnapshotSchema),
+    selfDebtItems: z.array(SelfDebtItemSchema),
+  })
+  .superRefine((data, ctx) => {
+    const accountIds = new Set<string>();
+    data.accounts.forEach((acc, idx) => {
+      if (accountIds.has(acc.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['accounts', idx, 'id'],
+          message: `Duplicate account id "${acc.id}"`,
+        });
+      } else {
+        accountIds.add(acc.id);
+      }
+    });
+
+    const snapshotIds = new Set<string>();
+    data.snapshots.forEach((snap, idx) => {
+      if (snapshotIds.has(snap.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['snapshots', idx, 'id'],
+          message: `Duplicate snapshot id "${snap.id}"`,
+        });
+      } else {
+        snapshotIds.add(snap.id);
+      }
+      if (!accountIds.has(snap.accountId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['snapshots', idx, 'accountId'],
+          message: `Snapshot "${snap.id}" references missing account "${snap.accountId}"`,
+        });
+      }
+    });
+
+    const selfDebtIds = new Set<string>();
+    data.selfDebtItems.forEach((item, idx) => {
+      if (selfDebtIds.has(item.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['selfDebtItems', idx, 'id'],
+          message: `Duplicate self-debt item id "${item.id}"`,
+        });
+      } else {
+        selfDebtIds.add(item.id);
+      }
+    });
+  });
 
 export function parseFinerraData(input: unknown): FinerraData {
   return FinerraDataSchema.parse(stripDangerousKeys(input)) as FinerraData;
@@ -116,8 +317,9 @@ export function safeParseFinerraData(input: unknown) {
 
 /**
  * Safely parses and validates untrusted JSON text from disk/drop/import:
- * enforces the 10 MB byte cap, strips prototype-pollution keys during parse,
- * and validates strictly against the schemaVersion 1 Zod schema.
+ * enforces the 10 MB byte cap, rejects duplicate object keys, strips
+ * prototype-pollution keys during parse, and validates strictly against the
+ * schemaVersion 1 Zod schema (including ID uniqueness and cross-references).
  */
 export function parseUntrustedFinerraJson(
   rawText: string,
@@ -141,6 +343,8 @@ export function parseUntrustedFinerraJson(
     const label = sourceLabel ? ` in "${sourceLabel}"` : '';
     throw new Error(`Invalid JSON${label}: ${detail}`);
   }
+
+  assertNoDuplicateJsonKeys(rawText, sourceLabel);
 
   return parseFinerraData(parsed);
 }

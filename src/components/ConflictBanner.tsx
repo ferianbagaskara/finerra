@@ -51,13 +51,20 @@ export const ConflictBanner: React.FC = () => {
           />
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-ink-primary">
-              {t.banners.conflictTitle(fileName)}
+              {conflict.reason === 'stale_tab'
+                ? t.banners.staleTabTitle(fileName)
+                : t.banners.conflictTitle(fileName)}
             </p>
             <p className="mt-0.5 text-[12px] text-ink-muted tabular-nums">
-              {t.banners.conflictDetail(
-                conflict.expectedMeta.revision,
-                conflict.diskMeta.revision,
-              )}
+              {conflict.reason === 'stale_tab'
+                ? t.banners.staleTabDetail(
+                    conflict.expectedMeta.revision,
+                    conflict.diskMeta.revision,
+                  )
+                : t.banners.conflictDetail(
+                    conflict.expectedMeta.revision,
+                    conflict.diskMeta.revision,
+                  )}
             </p>
           </div>
         </div>

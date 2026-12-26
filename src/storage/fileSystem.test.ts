@@ -11,6 +11,7 @@ import {
   inspectPersistedHandleState,
   loadPersistedFileHandle,
   loadPersistedFileHandleMeta,
+  NonEmptyTargetFileError,
   openDroppedFileHandle,
   pickExistingFinerraFile,
   pickSaveFinerraFile,
@@ -183,7 +184,11 @@ describe('fileSystem adapter', () => {
         updatedAt: '2026-12-22T11:00:00.000Z',
       },
     };
-    const saved = await pickSaveFinerraFile(updated, { host, kv });
+    const saved = await pickSaveFinerraFile(updated, {
+      host,
+      kv,
+      allowOverwriteExisting: true,
+    });
     expect(saved).not.toBeNull();
 
     const diskParsed = JSON.parse(mock.getContent()) as Record<string, unknown>;
@@ -540,5 +545,67 @@ describe('fileSystem adapter', () => {
 
     expect(mock.requestPermission).not.toHaveBeenCalled();
     expect(mock.createWritable).not.toHaveBeenCalled();
+  });
+
+  it('refuses nonempty targets by default on pickSaveFinerraFile and allows explicit overwrite', async () => {
+    const existingData = makeTestData(1);
+    const existingRaw = `${JSON.stringify(existingData, null, 2)}\n`;
+    const mock = createMockFileHandle({ initialContent: existingRaw });
+    const kv = createMemoryKvStore();
+    const host: FilePickerHost = {
+      showSaveFilePicker: vi.fn(async () => mock.handle),
+    };
+
+    await expect(
+      pickSaveFinerraFile(makeTestData(2), { host, kv, persistHandle: false }),
+    ).rejects.toBeInstanceOf(NonEmptyTargetFileError);
+    expect(mock.getContent()).toBe(existingRaw);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+    expect(await loadPersistedFileHandle(kv)).toBeNull();
+
+    // Explicit confirmed overwrite succeeds and verifies readback
+    const overwritten = await pickSaveFinerraFile(makeTestData(2), {
+      host,
+      kv,
+      allowOverwriteExisting: true,
+      persistHandle: false,
+    });
+    expect(overwritten?.data.meta.revision).toBe(2);
+    expect(JSON.parse(mock.getContent()).meta.revision).toBe(2);
+    expect(await loadPersistedFileHandle(kv)).toBeNull();
+  });
+
+  it('aborts pickSaveFinerraFile if an initially empty target becomes nonempty mid-write', async () => {
+    let content = '';
+    const abort = vi.fn(async () => {});
+    const close = vi.fn(async () => {});
+    const handle: FileHandleLike = {
+      kind: 'file',
+      name: 'new-file.json',
+      async getFile() {
+        return new File([content], 'new-file.json', { type: 'application/json' });
+      },
+      createWritable: vi.fn(async () => {
+        // Race: another process writes before staging completes
+        content = '{"race":true}';
+        return {
+          async write() {},
+          close,
+          abort,
+        };
+      }),
+      queryPermission: vi.fn(async () => 'granted' as const),
+      requestPermission: vi.fn(async () => 'granted' as const),
+    };
+    const host: FilePickerHost = {
+      showSaveFilePicker: vi.fn(async () => handle),
+    };
+
+    await expect(
+      pickSaveFinerraFile(makeTestData(1), { host, kv: createMemoryKvStore() }),
+    ).rejects.toMatchObject({ name: 'SyncConflictError', reason: 'unreadable_disk' });
+    expect(close).not.toHaveBeenCalled();
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(content).toBe('{"race":true}');
   });
 });

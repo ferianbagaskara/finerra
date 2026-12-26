@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ConnectionGate } from './components/ConnectionGate';
+import { ReplaceDocumentDialog } from './components/ReplaceDocumentDialog';
 import { ToastContainer } from './components/ToastContainer';
 import type { Account, LiquidityTier, SelfDebtItem } from './engine/types';
 import {
@@ -58,6 +59,7 @@ interface SelfDebtModalState {
 export function App() {
   const isHydrated = useFinerraStore((s) => s.isHydrated);
   const isDocumentOpen = useFinerraStore((s) => s.isDocumentOpen);
+  const pendingReplacement = useFinerraStore((s) => s.pendingReplacement);
   const activeTab = useFinerraStore((s) => s.activeTab);
   const setActiveTab = useFinerraStore((s) => s.setActiveTab);
   const togglePrivacyBlur = useFinerraStore((s) => s.togglePrivacyBlur);
@@ -143,7 +145,11 @@ export function App() {
   }, [quickSave]);
 
   const anyOverlayOpen =
-    bulkUpdateOpen || dataExportsOpen || accountModal.open || selfDebtModal.open;
+    bulkUpdateOpen ||
+    dataExportsOpen ||
+    accountModal.open ||
+    selfDebtModal.open ||
+    pendingReplacement !== null;
 
   useKeyboardShortcuts({
     enabled: isDocumentOpen && !anyOverlayOpen,
@@ -163,6 +169,7 @@ export function App() {
     return (
       <>
         <ConnectionGate />
+        <ReplaceDocumentDialog />
         <ToastContainer />
       </>
     );
@@ -232,6 +239,7 @@ export function App() {
           </Suspense>
         </AppShell>
       </Suspense>
+      <ReplaceDocumentDialog />
       <ToastContainer />
     </>
   );

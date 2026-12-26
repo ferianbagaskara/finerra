@@ -90,7 +90,27 @@ export const en = {
       'Incompatible browser data was preserved safely so you can export it. Your local finance-data.json file on disk is unaffected — open or create a file below.',
     exportPreservedData: 'Export preserved data',
     discardPreservedData: 'Discard',
+    legacyRecoveryTitle: 'Legacy browser copy found',
+    legacyRecoveryDescription: (fileName: string, count: number) =>
+      `A recoverable legacy copy (${fileName}, ${count} ${count === 1 ? 'account' : 'accounts'}) was found in browser storage. Importing copies it without modifying or deleting the original.`,
+    importLegacyCopy: 'Import legacy copy',
+    exportLegacyBackup: 'Export backup JSON',
     footer: 'Finerra · Financial with Luck · © 2026 Ferian Bagaskara',
+  },
+  replaceDialog: {
+    title: 'Replace current unsaved file?',
+    description:
+      'You have unsaved changes or an active save error. Download a backup first if needed; Finerra also keeps a previous copy in browser recovery storage.',
+    closeAria: 'Close replacement confirmation',
+    candidateHeading: 'Incoming file preview',
+    currentHeading: 'Current file to be replaced',
+    statsLine: (accounts: number, snapshots: number, selfDebt: number, revision: number) =>
+      `${accounts} ${accounts === 1 ? 'account' : 'accounts'} · ${snapshots} ${snapshots === 1 ? 'snapshot' : 'snapshots'} · ${selfDebt} self-debt · rev ${revision}`,
+    currencyLabel: (code: string) => `Currency ${code}`,
+    downloadBackupFirst: 'Download backup JSON',
+    backupDownloadedNote: 'Backup downloaded. You can safely replace when ready.',
+    confirmReplace: 'Replace current file',
+    replacing: 'Replacing…',
   },
   shell: {
     addPurchase: 'Add purchase',
@@ -108,8 +128,11 @@ export const en = {
   },
   banners: {
     conflictTitle: (fileName: string) => `Save paused: ${fileName} changed outside this tab`,
+    staleTabTitle: (fileName: string) => `Save paused: another tab updated ${fileName}`,
     conflictDetail: (expectedRev: number, diskRev: number) =>
       `Expected rev ${expectedRev}, found rev ${diskRev} on disk. Choose how to resolve.`,
+    staleTabDetail: (expectedRev: number, diskRev: number) =>
+      `This tab was editing rev ${expectedRev}, while browser storage already holds rev ${diskRev}. Choose how to resolve.`,
     downloadLocalCopy: 'Download local copy',
     reloadLatest: 'Reload latest from file',
     overwriteFile: 'Overwrite file',

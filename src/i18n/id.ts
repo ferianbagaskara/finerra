@@ -92,7 +92,27 @@ export const id: TranslationDict = {
       'Data browser yang tidak kompatibel telah disimpan dengan aman agar dapat Anda ekspor. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
     exportPreservedData: 'Ekspor data tersimpan',
     discardPreservedData: 'Buang',
+    legacyRecoveryTitle: 'Salinan browser lama ditemukan',
+    legacyRecoveryDescription: (fileName: string, count: number) =>
+      `Salinan lama yang dapat dipulihkan (${fileName}, ${count} rekening) ditemukan di penyimpanan browser. Mengimpor akan menyalinnya tanpa mengubah atau menghapus data asli.`,
+    importLegacyCopy: 'Impor salinan lama',
+    exportLegacyBackup: 'Ekspor cadangan JSON',
     footer: 'Finerra · Ga Bikin Sial Finansial · © 2026 Ferian Bagaskara',
+  },
+  replaceDialog: {
+    title: 'Ganti file yang belum tersimpan?',
+    description:
+      'Anda memiliki perubahan yang belum tersimpan atau galat penyimpanan. Unduh cadangan terlebih dahulu jika perlu; Finerra juga menyimpan salinan sebelumnya di penyimpanan pemulihan browser.',
+    closeAria: 'Tutup konfirmasi penggantian file',
+    candidateHeading: 'Pratinjau file baru',
+    currentHeading: 'File saat ini yang akan diganti',
+    statsLine: (accounts: number, snapshots: number, selfDebt: number, revision: number) =>
+      `${accounts} rekening · ${snapshots} catatan saldo · ${selfDebt} self-debt · rev ${revision}`,
+    currencyLabel: (code: string) => `Mata uang ${code}`,
+    downloadBackupFirst: 'Unduh cadangan JSON',
+    backupDownloadedNote: 'Cadangan diunduh. Anda dapat melanjutkan penggantian dengan aman.',
+    confirmReplace: 'Ganti file saat ini',
+    replacing: 'Mengganti…',
   },
   shell: {
     addPurchase: 'Tambah barang',
@@ -110,8 +130,11 @@ export const id: TranslationDict = {
   },
   banners: {
     conflictTitle: (fileName: string) => `Penyimpanan dijeda: ${fileName} berubah di luar tab ini`,
+    staleTabTitle: (fileName: string) => `Penyimpanan dijeda: tab lain memperbarui ${fileName}`,
     conflictDetail: (expectedRev: number, diskRev: number) =>
       `Diharapkan rev ${expectedRev}, ditemukan rev ${diskRev} di disk. Pilih cara menyelesaikan.`,
+    staleTabDetail: (expectedRev: number, diskRev: number) =>
+      `Tab ini sedang mengedit rev ${expectedRev}, sedangkan penyimpanan browser sudah memiliki rev ${diskRev}. Pilih cara menyelesaikan.`,
     downloadLocalCopy: 'Unduh salinan lokal',
     reloadLatest: 'Muat ulang dari file',
     overwriteFile: 'Timpa file',

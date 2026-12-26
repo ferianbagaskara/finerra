@@ -11,7 +11,8 @@ export type ConflictReason =
   | 'older_revision'
   | 'timestamp_diverged'
   | 'content_changed'
-  | 'unreadable_disk';
+  | 'unreadable_disk'
+  | 'stale_tab';
 
 export interface ConflictCheckResult {
   hasConflict: boolean;

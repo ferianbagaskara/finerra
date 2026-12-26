@@ -101,19 +101,32 @@ export function isFinerraStorageKey(key: string): boolean {
 }
 
 /**
- * Matches only Cache Storage entries owned by Finerra (`finerra-*`, `/finerra/`,
- * or `finerra`). Sibling app caches on the same origin are preserved.
+ * Matches only Cache Storage entries owned by Finerra (`finerra`, `finerra-*`,
+ * or Workbox scope-qualified caches strictly scoped to `/finerra/`).
+ * Never matches unrelated sibling caches that merely contain `finerra` as a substring.
  */
 export function isFinerraCacheName(
   cacheName: string,
   basePath: string = FINERRA_BASE_PATH,
 ): boolean {
+  if (typeof cacheName !== 'string' || cacheName.length === 0) {
+    return false;
+  }
   const normalizedBase = normalizeBasePath(basePath);
-  const baseSegment = normalizedBase.replace(/^\/|\/$/g, '');
+  const escapedBase = normalizedBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const workboxScopedPattern = new RegExp(
+    `^workbox-[a-z0-9-]+-https?:\\/\\/[^/]+${escapedBase}$`,
+    'i',
+  );
+  const finerraScopedPattern = new RegExp(
+    `^finerra-[a-z0-9-]+-https?:\\/\\/[^/]+${escapedBase}$`,
+    'i',
+  );
   return (
+    cacheName === 'finerra' ||
     cacheName.startsWith('finerra-') ||
-    cacheName.includes(normalizedBase) ||
-    (baseSegment.length > 0 && cacheName.includes(baseSegment))
+    workboxScopedPattern.test(cacheName) ||
+    finerraScopedPattern.test(cacheName)
   );
 }
 

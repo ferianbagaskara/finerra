@@ -37,7 +37,9 @@ Finerra is a private personal finance tracker for your wealth and cash-purchase 
 
 ## Privacy & Your Data
 
-Finerra has no server, no login, and no tracking. It works offline and never sends your file over the internet.
+Finerra has no server, no login, and no tracking. It works offline with strict browser security (`connect-src 'none'`, `font-src 'self'`, `script-src 'self'`) and never sends your file over the internet.
+
+When replacing a file with unsaved changes, Finerra validates the incoming file first (rejecting malformed JSON, duplicate keys, duplicate IDs, or broken account references), shows a preview confirmation dialog, lets you download a backup first, and keeps a previous copy in browser recovery storage. Creating a new file refuses nonempty targets so existing files are never accidentally overwritten. Legacy FINANS browser copies can be imported non-destructively without touching the original database.
 
 Your numbers stay inside your own `finance-data.json` file, which you can back up, move, or open anytime. You can also export your accounts and self-debt records to CSV files whenever you want.
 

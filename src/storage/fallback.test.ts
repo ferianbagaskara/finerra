@@ -20,13 +20,17 @@ function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): Fin
 }
 import {
   clearFallbackWorkingCopy,
+  commitFallbackWorkingCopyAtomic,
   createBeforeUnloadHandler,
   exportFinerraJsonFallback,
   importFinerraJsonFile,
   importFinerraJsonText,
   loadFallbackWorkingCopy,
+  loadPreviousWorkingCopy,
   markFallbackDirty,
+  readFinerraJsonFile,
   registerBeforeUnloadGuard,
+  StaleWorkingCopyError,
 } from './fallback';
 import { createMemoryKvStore } from './kv';
 
@@ -181,5 +185,84 @@ describe('fallback adapter', () => {
     expect(listeners.get('beforeunload')).toHaveLength(1);
     unsubscribe();
     expect(listeners.get('beforeunload')).toHaveLength(0);
+  });
+
+  it('commits atomically, saves previous copy, and rejects stale tabs and revision rollbacks', async () => {
+    const kv = createMemoryKvStore();
+    const v1 = makeTestData(1, '2026-12-22T09:00:00.000Z');
+    const c1 = await commitFallbackWorkingCopyAtomic(
+      { data: v1, isDirty: true, fileName: 'finance-data.json', expectedVersion: null },
+      kv,
+    );
+    expect(c1.copyVersion).toBe(1);
+    expect(await loadPreviousWorkingCopy(kv)).toBeNull();
+
+    // Tab A advances to rev 2 / copyVersion 2
+    const v2 = makeTestData(2, '2026-12-22T10:00:00.000Z');
+    const c2 = await commitFallbackWorkingCopyAtomic(
+      {
+        data: v2,
+        isDirty: true,
+        fileName: 'finance-data.json',
+        expectedVersion: c1.copyVersion,
+        expectedRaw: c1.rawText,
+      },
+      kv,
+    );
+    expect(c2.copyVersion).toBe(2);
+    const prev = await loadPreviousWorkingCopy(kv);
+    expect(prev?.record.data.meta.revision).toBe(1);
+
+    // Tab B tries to save from stale copyVersion 1 -> rejected atomically
+    const staleWrite = makeTestData(2, '2026-12-22T10:01:00.000Z');
+    await expect(
+      commitFallbackWorkingCopyAtomic(
+        {
+          data: staleWrite,
+          isDirty: true,
+          fileName: 'finance-data.json',
+          expectedVersion: c1.copyVersion,
+          expectedRaw: c1.rawText,
+        },
+        kv,
+      ),
+    ).rejects.toBeInstanceOf(StaleWorkingCopyError);
+
+    // Revision rollback rejected even when expectedVersion matches
+    const rollbackData = makeTestData(1, '2026-12-22T10:02:00.000Z');
+    await expect(
+      commitFallbackWorkingCopyAtomic(
+        {
+          data: rollbackData,
+          isDirty: true,
+          fileName: 'finance-data.json',
+          expectedVersion: c2.copyVersion,
+          expectedRaw: c2.rawText,
+        },
+        kv,
+      ),
+    ).rejects.toThrow(/revision rollback/i);
+
+    const intact = await loadFallbackWorkingCopy(kv);
+    expect(intact?.data.meta.revision).toBe(2);
+    expect(intact?.copyVersion).toBe(2);
+  });
+
+  it('rejects invalid UTF-8 bytes during strict readFinerraJsonFile without modifying kv', async () => {
+    const kv = createMemoryKvStore();
+    const badBytes = new Uint8Array([0xff, 0xfe, 0x00, 0x01]);
+    await expect(
+      readFinerraJsonFile({
+        name: 'corrupt-utf8.json',
+        size: badBytes.byteLength,
+        async arrayBuffer() {
+          return badBytes.buffer;
+        },
+        async text() {
+          return '';
+        },
+      }),
+    ).rejects.toThrow();
+    expect(await loadFallbackWorkingCopy(kv)).toBeNull();
   });
 });

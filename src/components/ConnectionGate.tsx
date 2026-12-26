@@ -40,6 +40,9 @@ export const ConnectionGate: React.FC = () => {
   const bootNotice = useFinerraStore((s) => s.bootNotice);
   const dismissBootNotice = useFinerraStore((s) => s.dismissBootNotice);
   const preservedIncompatibleData = useFinerraStore((s) => s.preservedIncompatibleData);
+  const legacyRecoverableCopy = useFinerraStore((s) => s.legacyRecoverableCopy);
+  const importLegacyWorkingCopy = useFinerraStore((s) => s.importLegacyWorkingCopy);
+  const exportLegacyWorkingCopy = useFinerraStore((s) => s.exportLegacyWorkingCopy);
   const exportPreservedIncompatibleData = useFinerraStore(
     (s) => s.exportPreservedIncompatibleData,
   );
@@ -342,6 +345,60 @@ export const ConnectionGate: React.FC = () => {
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Non-destructive Legacy FINANS Copy Recovery */}
+          {legacyRecoverableCopy && (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-border-hairline bg-subtle/60 px-3.5 py-3 text-[13px] text-ink-primary"
+            >
+              <FileText
+                className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink-primary">
+                  {t.gate.legacyRecoveryTitle}
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">
+                  {t.gate.legacyRecoveryDescription(
+                    legacyRecoverableCopy.fileName,
+                    legacyRecoverableCopy.data.accounts.length,
+                  )}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      setErrorMessage(null);
+                      setBusyAction('recent');
+                      void importLegacyWorkingCopy()
+                        .catch((err) => setErrorMessage(formatFinerraFileError(err, lang)))
+                        .finally(() => setBusyAction(null));
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-elevated disabled:opacity-60 min-[960px]:min-h-[40px]"
+                  >
+                    {t.gate.importLegacyCopy}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      try {
+                        exportLegacyWorkingCopy();
+                      } catch (err) {
+                        setErrorMessage(formatFinerraFileError(err, lang));
+                      }
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-3 py-2 text-[12px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary disabled:opacity-60 min-[960px]:min-h-[40px]"
+                  >
+                    {t.gate.exportLegacyBackup}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

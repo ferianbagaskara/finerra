@@ -5,6 +5,7 @@ import {
   createEmptyFinanceData,
   normalizeSnapshotNote,
   parseFinerraData,
+  parseUntrustedFinerraJson,
 } from '../engine/schema';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
 import type {
@@ -37,14 +38,19 @@ import {
   clearPreservedIncompatibleCopy,
   exportFinerraJsonFallback,
   exportPreservedIncompatibleCopy,
-  importFinerraJsonFile,
-  importFinerraJsonText,
   loadFallbackWorkingCopy,
   loadPreservedIncompatibleCopy,
   markFallbackDirty,
   markFallbackExported,
+  readFinerraJsonFile,
+  StaleWorkingCopyError,
   type PreservedIncompatibleCopy,
 } from '../storage/fallback';
+import {
+  inspectLegacyWorkingCopy,
+  migrateLegacyWorkingCopyVerified,
+  type LegacyWorkingCopySummary,
+} from '../storage/legacy';
 import {
   DiskWriteVerificationError,
   FilePermissionError,
@@ -59,7 +65,9 @@ import {
   readFinerraDataFromHandle,
   readFinerraDataIfPermitted,
   requestFileHandlePermission,
+  savePersistedFileHandle,
   savePersistedFileHandleMeta,
+  serializeFinerraData,
   writeFinerraDataWithConflictGuard,
   type DroppedJsonInput,
   type FileHandleLike,
@@ -164,8 +172,53 @@ export interface UpdateSelfDebtInput {
   note?: string | null;
 }
 
+export interface CandidateDocumentPreview {
+  kind: 'file_handle' | 'fallback_import' | 'new_file';
+  fileName: string;
+  currency: CurrencyCode;
+  accountCount: number;
+  snapshotCount: number;
+  selfDebtCount: number;
+  revision: number;
+  updatedAt: string;
+  currentFileName: string;
+  currentIsDirty: boolean;
+  currentHasError: boolean;
+}
+
+export interface OpenDocumentOptions {
+  confirmReplace?: boolean;
+  allowOverwriteExisting?: boolean;
+}
+
+type StagedReplacement =
+  | {
+      kind: 'file_handle';
+      handle: FileHandleLike;
+      data: FinerraData;
+      rawText: string;
+      fileName: string;
+      nowIso: string;
+    }
+  | {
+      kind: 'fallback_import';
+      data: FinerraData;
+      rawText: string;
+      fileName: string;
+      nowIso: string;
+    }
+  | {
+      kind: 'new_file';
+      data: FinerraData;
+      fileName: string;
+      nowIso: string;
+      handle?: FileHandleLike;
+      rawText?: string;
+    };
+
 export interface FinerraStoreDeps {
   kv?: KeyValueStore;
+  legacyKv?: KeyValueStore;
   host?: FilePickerHost;
   tabStorage?: SessionStorageLike | null;
   today?: () => ISODate;
@@ -189,17 +242,21 @@ export interface FinerraStoreState {
   fileName: string;
   lastSyncedMeta: MetaSnapshot | null;
   lastSyncedRaw: string | null;
+  workingCopyVersion: number | null;
+  workingCopyRaw: string | null;
   diskWriteError: string | null;
   isDirty: boolean;
   hasUnpersistedEdits: boolean;
   isSaving: boolean;
   isHydrated: boolean;
 
-  // Conflict & focus flags
+  // Conflict, replacement & recovery flags
   conflict: ConflictState | null;
   newerDiskFile: NewerDiskBannerState | null;
   bootNotice: string | null;
   preservedIncompatibleData: PreservedIncompatibleCopy | null;
+  legacyRecoverableCopy: LegacyWorkingCopySummary | null;
+  pendingReplacement: CandidateDocumentPreview | null;
 
   // UI session state (never bumps meta.revision or marks isDirty)
   activeTab: FinerraTab;
@@ -222,21 +279,47 @@ export interface FinerraStoreState {
     content: string;
   } | null;
   discardPreservedIncompatibleData: () => Promise<void>;
+  importLegacyWorkingCopy: () => Promise<boolean>;
+  exportLegacyWorkingCopy: () => {
+    blob: Blob;
+    filename: string;
+    content: string;
+  } | null;
+  confirmPendingReplacement: () => Promise<boolean>;
+  cancelPendingReplacement: () => void;
 
   // Storage & conflict actions
   hydrateStorage: () => Promise<void>;
   continueWithRecentFile: () => Promise<boolean>;
-  openLocalFile: () => Promise<boolean>;
-  openDroppedFile: (input: DroppedJsonInput) => Promise<boolean>;
-  createNewFile: (suggestedName?: string, currency?: CurrencyCode) => Promise<boolean>;
-  saveAsNewLocalFile: (suggestedName?: string) => Promise<boolean>;
+  openLocalFile: (options?: OpenDocumentOptions) => Promise<boolean>;
+  openDroppedFile: (
+    input: DroppedJsonInput,
+    options?: OpenDocumentOptions,
+  ) => Promise<boolean>;
+  createNewFile: (
+    suggestedName?: string,
+    currency?: CurrencyCode,
+    options?: OpenDocumentOptions,
+  ) => Promise<boolean>;
+  saveAsNewLocalFile: (
+    suggestedName?: string,
+    options?: { allowOverwriteExisting?: boolean },
+  ) => Promise<boolean>;
   setCurrency: (currency: CurrencyCode) => Promise<void>;
   regrantFilePermission: () => Promise<boolean>;
   resumeCurrentDocument: () => void;
   retryDiskSave: () => Promise<boolean>;
   closeActiveDocument: () => void;
   disconnectLocalFile: () => Promise<void>;
-  importFallbackJson: (input: string | Pick<File, 'text' | 'name'>) => Promise<void>;
+  importFallbackJson: (
+    input:
+      | string
+      | (Pick<File, 'text' | 'name'> & {
+          size?: number;
+          arrayBuffer?: () => Promise<ArrayBuffer>;
+        }),
+    options?: OpenDocumentOptions,
+  ) => Promise<boolean>;
   exportFallbackJson: (filename?: string) => Promise<{ blob: Blob; filename: string }>;
   quickSave: () => Promise<boolean>;
   checkDiskOnWindowFocus: () => Promise<FocusRefreshCheckResult>;
@@ -339,6 +422,9 @@ export function createFinerraStore(
 
   let toastSeq = 0;
   let persistChain: Promise<void> = Promise.resolve();
+  let sessionEpoch = 0;
+  let latestMutationSeq = 0;
+  let stagedReplacement: StagedReplacement | null = null;
 
   function enqueuePersist<T>(task: () => Promise<T>): Promise<T> {
     const run = persistChain.then(task, task);
@@ -349,14 +435,212 @@ export function createFinerraStore(
     return run;
   }
 
+  function needsReplaceConfirmation(state: FinerraStoreState): boolean {
+    const hasActiveContext = state.isDocumentOpen || state.isSwitchingDocument;
+    if (!hasActiveContext) return false;
+    return state.isDirty || state.diskWriteError !== null || state.conflict !== null;
+  }
+
+  function buildCandidatePreview(
+    staged: StagedReplacement,
+    state: FinerraStoreState,
+  ): CandidateDocumentPreview {
+    return {
+      kind: staged.kind,
+      fileName: staged.fileName,
+      currency: staged.data.meta.currency ?? DEFAULT_CURRENCY,
+      accountCount: staged.data.accounts.length,
+      snapshotCount: staged.data.snapshots.length,
+      selfDebtCount: staged.data.selfDebtItems.length,
+      revision: staged.data.meta.revision,
+      updatedAt: staged.data.meta.updatedAt,
+      currentFileName: state.fileName,
+      currentIsDirty: state.isDirty,
+      currentHasError: state.diskWriteError !== null || state.conflict !== null,
+    };
+  }
+
   const initialData = createEmptyFinanceData(resolveNowIso());
 
   return create<FinerraStoreState>((set, get) => {
+    async function preserveCurrentCopyBeforeReplace(state: FinerraStoreState): Promise<void> {
+      if (!state.isDirty && state.diskWriteError === null && state.conflict === null) {
+        return;
+      }
+      await markFallbackDirty(state.data, {
+        fileName: state.fileName,
+        lastExportedMeta: state.lastSyncedMeta,
+        nowIso: resolveNowIso(),
+        force: true,
+        allowRevisionReset: true,
+        previousReason: 'replace_backup',
+        kv: resolveKv(),
+      }).catch(() => {});
+    }
+
+    async function applyStagedReplacement(staged: StagedReplacement): Promise<boolean> {
+      const kv = resolveKv();
+      const prevState = get();
+      await preserveCurrentCopyBeforeReplace(prevState);
+      sessionEpoch += 1;
+      latestMutationSeq = 0;
+
+      if (staged.kind === 'file_handle') {
+        await savePersistedFileHandle(staged.handle, kv);
+        await savePersistedFileHandleMeta(
+          { fileName: staged.fileName, lastOpenedAt: staged.nowIso },
+          kv,
+        );
+        await clearFallbackWorkingCopy(kv).catch(() => {});
+        writeStoredActiveTab('overview', deps.tabStorage);
+        set({
+          storageMode: 'file_system',
+          fileConnectionStatus: 'connected',
+          fileHandle: staged.handle,
+          fileName: staged.fileName,
+          data: staged.data,
+          lastSyncedMeta: toMetaSnapshot(staged.data),
+          lastSyncedRaw: staged.rawText,
+          workingCopyVersion: null,
+          workingCopyRaw: null,
+          diskWriteError: null,
+          isDirty: false,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          newerDiskFile: null,
+          bootNotice: null,
+          legacyRecoverableCopy: null,
+          pendingReplacement: null,
+          recentFile: {
+            source: 'file_handle',
+            fileName: staged.fileName,
+            lastOpenedAt: staged.nowIso,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
+          isSwitchingDocument: false,
+          activeTab: 'overview',
+        });
+        get().pushToast(toastText().connectedFile(staged.fileName), 'success');
+        return true;
+      }
+
+      if (staged.kind === 'new_file' && staged.handle && staged.rawText !== undefined) {
+        await savePersistedFileHandle(staged.handle, kv);
+        await savePersistedFileHandleMeta(
+          { fileName: staged.fileName, lastOpenedAt: staged.nowIso },
+          kv,
+        );
+        await clearFallbackWorkingCopy(kv).catch(() => {});
+        writeStoredActiveTab('overview', deps.tabStorage);
+        set({
+          storageMode: 'file_system',
+          fileConnectionStatus: 'connected',
+          fileHandle: staged.handle,
+          fileName: staged.fileName,
+          data: staged.data,
+          lastSyncedMeta: toMetaSnapshot(staged.data),
+          lastSyncedRaw: staged.rawText,
+          workingCopyVersion: null,
+          workingCopyRaw: null,
+          diskWriteError: null,
+          isDirty: false,
+          hasUnpersistedEdits: false,
+          conflict: null,
+          newerDiskFile: null,
+          bootNotice: null,
+          legacyRecoverableCopy: null,
+          pendingReplacement: null,
+          recentFile: {
+            source: 'file_handle',
+            fileName: staged.fileName,
+            lastOpenedAt: staged.nowIso,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
+          isSwitchingDocument: false,
+          activeTab: 'overview',
+        });
+        get().pushToast(toastText().createdFile(staged.fileName), 'success');
+        return true;
+      }
+
+      await clearPersistedFileHandle(kv).catch(() => {});
+      const isNew = staged.kind === 'new_file';
+      const workingCopy = isNew
+        ? await markFallbackDirty(staged.data, {
+            fileName: staged.fileName,
+            lastExportedMeta: null,
+            nowIso: staged.nowIso,
+            force: true,
+            allowRevisionReset: true,
+            previousReason: 'create_new_replace',
+            kv,
+          })
+        : await markFallbackExported(staged.data, {
+            fileName: staged.fileName,
+            nowIso: staged.nowIso,
+            force: true,
+            allowRevisionReset: true,
+            previousReason: 'import_replace',
+            kv,
+          });
+
+      writeStoredActiveTab('overview', deps.tabStorage);
+      set({
+        fileConnectionStatus: 'disconnected',
+        fileHandle: null,
+        data: workingCopy.data,
+        fileName: workingCopy.fileName,
+        lastSyncedMeta: isNew ? null : workingCopy.lastExportedMeta,
+        lastSyncedRaw: null,
+        workingCopyVersion: workingCopy.copyVersion ?? null,
+        workingCopyRaw: workingCopy.rawText ?? null,
+        diskWriteError: null,
+        isDirty: isNew,
+        hasUnpersistedEdits: isNew ? !(deps.kv ? true : isPersistentKvAvailable()) : false,
+        conflict: null,
+        newerDiskFile: null,
+        bootNotice: null,
+        legacyRecoverableCopy: null,
+        pendingReplacement: null,
+        recentFile: {
+          source: 'fallback_copy',
+          fileName: workingCopy.fileName,
+          lastOpenedAt: workingCopy.lastSavedAt,
+          isDirty: isNew,
+        },
+        isDocumentOpen: true,
+        isSwitchingDocument: false,
+        activeTab: 'overview',
+      });
+      get().pushToast(
+        isNew
+          ? toastText().createdFallbackFile(workingCopy.fileName)
+          : toastText().importedFile(workingCopy.fileName),
+        isNew ? 'info' : 'success',
+      );
+      return true;
+    }
+
     async function commitMutation<T>(
       buildNext: (current: FinerraData) => { nextData: FinerraData; result: T },
     ): Promise<T> {
+      const capturedEpoch = sessionEpoch;
+      const seq = (latestMutationSeq += 1);
       return enqueuePersist(async () => {
         const state = get();
+        if (capturedEpoch !== sessionEpoch) {
+          throw new StaleWorkingCopyError({
+            message: 'Document changed before save completed; stale write aborted.',
+            expectedVersion: state.workingCopyVersion,
+            actualVersion: state.workingCopyVersion,
+            expectedRaw: state.workingCopyRaw,
+            actualRaw: state.workingCopyRaw,
+            currentRecord: null,
+          });
+        }
+
         const { nextData: rawNext, result } = buildNext(state.data);
 
         const stampedData = parseFinerraData({
@@ -380,10 +664,15 @@ export function createFinerraStore(
               requestPermission: false,
               jitterToleranceMs,
             });
+            if (capturedEpoch !== sessionEpoch || seq < latestMutationSeq) {
+              return result;
+            }
             set({
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               lastSyncedRaw: writeResult.rawText,
+              workingCopyVersion: null,
+              workingCopyRaw: null,
               diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,
@@ -394,15 +683,24 @@ export function createFinerraStore(
             await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
             return result;
           } catch (err) {
+            if (capturedEpoch !== sessionEpoch) {
+              throw err;
+            }
             set({ isSaving: false });
             let persisted = false;
+            let savedCopyVersion: number | null = state.workingCopyVersion;
+            let savedCopyRaw: string | null = state.workingCopyRaw;
             try {
-              await markFallbackDirty(stampedData, {
+              const saved = await markFallbackDirty(stampedData, {
                 fileName: state.fileName,
                 lastExportedMeta: state.lastSyncedMeta,
                 nowIso: resolveNowIso(),
+                force: true,
+                previousReason: 'disk_failure_backup',
                 kv: resolveKv(),
               });
+              savedCopyVersion = saved.copyVersion ?? null;
+              savedCopyRaw = saved.rawText ?? null;
               persisted = deps.kv ? true : isPersistentKvAvailable();
             } catch {
               persisted = false;
@@ -411,6 +709,8 @@ export function createFinerraStore(
             if (err instanceof SyncConflictError) {
               set({
                 data: stampedData,
+                workingCopyVersion: savedCopyVersion,
+                workingCopyRaw: savedCopyRaw,
                 isDirty: true,
                 hasUnpersistedEdits: !persisted,
                 diskWriteError: null,
@@ -437,6 +737,8 @@ export function createFinerraStore(
             if (err instanceof FilePermissionError) {
               set({
                 data: stampedData,
+                workingCopyVersion: savedCopyVersion,
+                workingCopyRaw: savedCopyRaw,
                 fileConnectionStatus: 'needs_permission',
                 isDirty: true,
                 hasUnpersistedEdits: !persisted,
@@ -448,6 +750,8 @@ export function createFinerraStore(
 
             set({
               data: stampedData,
+              workingCopyVersion: savedCopyVersion,
+              workingCopyRaw: savedCopyRaw,
               isDirty: true,
               hasUnpersistedEdits: !persisted,
               diskWriteError: errMessage,
@@ -457,30 +761,69 @@ export function createFinerraStore(
           }
         }
 
-        // Fallback mode or disconnected local mode: keep working copy in IndexedDB
+        // Fallback mode or disconnected local mode: atomic working-copy commit with stale-tab check
         const savedAt = resolveNowIso();
-        set({
-          data: stampedData,
-          isDirty: true,
-          hasUnpersistedEdits: true,
-          isSaving: false,
-          recentFile: {
-            source: 'fallback_copy',
+        set({ isSaving: true });
+        try {
+          const workingCopy = await markFallbackDirty(stampedData, {
             fileName: state.fileName,
-            lastOpenedAt: savedAt,
+            lastExportedMeta: state.lastSyncedMeta,
+            nowIso: savedAt,
+            expectedVersion: state.workingCopyVersion,
+            expectedRaw: state.workingCopyRaw,
+            previousReason: 'edit',
+            kv: resolveKv(),
+          });
+          if (capturedEpoch !== sessionEpoch || seq < latestMutationSeq) {
+            return result;
+          }
+          set({
+            data: workingCopy.data,
+            workingCopyVersion: workingCopy.copyVersion ?? null,
+            workingCopyRaw: workingCopy.rawText ?? null,
             isDirty: true,
-          },
-        });
-        await markFallbackDirty(stampedData, {
-          fileName: state.fileName,
-          lastExportedMeta: state.lastSyncedMeta,
-          nowIso: savedAt,
-          kv: resolveKv(),
-        });
-        set({
-          hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
-        });
-        return result;
+            hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
+            isSaving: false,
+            conflict: null,
+            recentFile: {
+              source: 'fallback_copy',
+              fileName: state.fileName,
+              lastOpenedAt: savedAt,
+              isDirty: true,
+            },
+          });
+          return result;
+        } catch (err) {
+          if (capturedEpoch !== sessionEpoch) {
+            throw err;
+          }
+          if (err instanceof StaleWorkingCopyError) {
+            const diskMeta: MetaSnapshot = err.currentRecord
+              ? toMetaSnapshot(err.currentRecord.data)
+              : { revision: -1, updatedAt: '' };
+            set({
+              data: stampedData,
+              isDirty: true,
+              hasUnpersistedEdits: true,
+              isSaving: false,
+              conflict: {
+                reason: 'stale_tab',
+                expectedMeta: state.data.meta,
+                diskMeta,
+                diskData: err.currentRecord?.data,
+                detectedAt: resolveNowIso(),
+              },
+            });
+            get().pushToast(toastText().conflictDetected, 'warning');
+            throw err;
+          }
+          set({
+            isDirty: true,
+            hasUnpersistedEdits: true,
+            isSaving: false,
+          });
+          throw err;
+        }
       });
     }
 
@@ -496,6 +839,8 @@ export function createFinerraStore(
       fileName: DEFAULT_FINERRA_FILENAME,
       lastSyncedMeta: null,
       lastSyncedRaw: null,
+      workingCopyVersion: null,
+      workingCopyRaw: null,
       diskWriteError: null,
       isDirty: false,
       hasUnpersistedEdits: false,
@@ -506,6 +851,8 @@ export function createFinerraStore(
       newerDiskFile: null,
       bootNotice: null,
       preservedIncompatibleData: null,
+      legacyRecoverableCopy: null,
+      pendingReplacement: null,
 
       activeTab: 'overview',
       insightsRange: '6M',
@@ -557,6 +904,81 @@ export function createFinerraStore(
         set({ preservedIncompatibleData: null });
       },
 
+      importLegacyWorkingCopy: async () => {
+        const legacy = get().legacyRecoverableCopy;
+        if (!legacy) {
+          return false;
+        }
+        const kv = resolveKv();
+        const committed = await migrateLegacyWorkingCopyVerified({
+          legacy,
+          targetKv: kv,
+          nowIso: resolveNowIso(),
+        });
+        sessionEpoch += 1;
+        latestMutationSeq = 0;
+        const restoredTab = readStoredActiveTab(deps.tabStorage);
+        set({
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
+          fileName: committed.fileName,
+          data: committed.data,
+          lastSyncedMeta: null,
+          lastSyncedRaw: null,
+          workingCopyVersion: committed.copyVersion ?? null,
+          workingCopyRaw: committed.rawText ?? null,
+          diskWriteError: null,
+          isDirty: true,
+          hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
+          conflict: null,
+          newerDiskFile: null,
+          bootNotice: null,
+          legacyRecoverableCopy: null,
+          pendingReplacement: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: committed.fileName,
+            lastOpenedAt: committed.lastSavedAt,
+            isDirty: true,
+          },
+          isDocumentOpen: true,
+          isSwitchingDocument: false,
+          activeTab: restoredTab,
+        });
+        get().pushToast(toastText().importedFile(committed.fileName), 'success');
+        return true;
+      },
+
+      exportLegacyWorkingCopy: () => {
+        const legacy = get().legacyRecoverableCopy;
+        if (!legacy) {
+          return null;
+        }
+        const dateStamp = resolveToday();
+        const result = downloadFinerraJsonBackup(legacy.data, {
+          filename: `legacy-${legacy.fileName || DEFAULT_FINERRA_FILENAME}`,
+          asOfDate: dateStamp,
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(toastText().exportedFile(result.filename), 'success');
+        return result;
+      },
+
+      confirmPendingReplacement: async () => {
+        const staged = stagedReplacement;
+        if (!staged) {
+          set({ pendingReplacement: null });
+          return false;
+        }
+        stagedReplacement = null;
+        return applyStagedReplacement(staged);
+      },
+
+      cancelPendingReplacement: () => {
+        stagedReplacement = null;
+        set({ pendingReplacement: null });
+      },
+
       // --- Storage & Conflict Actions ---
       hydrateStorage: async () => {
         const kv = resolveKv();
@@ -599,6 +1021,8 @@ export function createFinerraStore(
                   data: fallback.data,
                   lastSyncedMeta: fallback.lastExportedMeta,
                   lastSyncedRaw: null,
+                  workingCopyVersion: fallback.copyVersion ?? null,
+                  workingCopyRaw: fallback.rawText ?? null,
                   diskWriteError: null,
                   isDirty: true,
                   hasUnpersistedEdits: false,
@@ -606,6 +1030,7 @@ export function createFinerraStore(
                   newerDiskFile: null,
                   bootNotice: nextBootNotice,
                   preservedIncompatibleData,
+                  legacyRecoverableCopy: null,
                   recentFile: {
                     source: 'fallback_copy',
                     fileName: fallback.fileName,
@@ -757,6 +1182,8 @@ export function createFinerraStore(
               data: fallback.data,
               lastSyncedMeta: fallback.lastExportedMeta,
               lastSyncedRaw: null,
+              workingCopyVersion: fallback.copyVersion ?? null,
+              workingCopyRaw: fallback.rawText ?? null,
               diskWriteError: null,
               isDirty: fallback.isDirty,
               hasUnpersistedEdits: false,
@@ -764,6 +1191,7 @@ export function createFinerraStore(
               newerDiskFile: null,
               bootNotice,
               preservedIncompatibleData,
+              legacyRecoverableCopy: null,
               recentFile: {
                 source: 'fallback_copy',
                 fileName: fallback.fileName,
@@ -778,6 +1206,10 @@ export function createFinerraStore(
             return;
           }
 
+          const legacyRecoverableCopy = await inspectLegacyWorkingCopy({
+            legacyKv: deps.legacyKv,
+          }).catch(() => null);
+
           set({
             storageMode: mode,
             fileConnectionStatus: 'disconnected',
@@ -786,6 +1218,8 @@ export function createFinerraStore(
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
             lastSyncedRaw: null,
+            workingCopyVersion: null,
+            workingCopyRaw: null,
             diskWriteError: null,
             isDirty: false,
             hasUnpersistedEdits: false,
@@ -796,6 +1230,7 @@ export function createFinerraStore(
                 ? getCorruptedNotice()
                 : null,
             preservedIncompatibleData,
+            legacyRecoverableCopy,
             recentFile: null,
             isDocumentOpen: false,
             isSwitchingDocument: false,
@@ -854,6 +1289,8 @@ export function createFinerraStore(
           data: fallback.data,
           lastSyncedMeta: fallback.lastExportedMeta,
           lastSyncedRaw: null,
+          workingCopyVersion: fallback.copyVersion ?? null,
+          workingCopyRaw: fallback.rawText ?? null,
           diskWriteError: null,
           isDirty: fallback.isDirty,
           hasUnpersistedEdits: false,
@@ -874,99 +1311,72 @@ export function createFinerraStore(
         return true;
       },
 
-      openLocalFile: async () => {
+      openLocalFile: async (options) => {
         const kv = resolveKv();
         const picked = await pickExistingFinerraFile({
           host: deps.host,
           kv,
+          persistHandle: false,
         });
         if (!picked) {
           return false;
         }
 
-        const nowIso = resolveNowIso();
-        await savePersistedFileHandleMeta(
-          { fileName: picked.fileName, lastOpenedAt: nowIso },
-          kv,
-        );
-        await clearFallbackWorkingCopy(kv).catch(() => {});
-        writeStoredActiveTab('overview', deps.tabStorage);
-        set({
-          storageMode: 'file_system',
-          fileConnectionStatus: 'connected',
-          fileHandle: picked.handle,
-          fileName: picked.fileName,
+        const staged: StagedReplacement = {
+          kind: 'file_handle',
+          handle: picked.handle,
           data: picked.data,
-          lastSyncedMeta: toMetaSnapshot(picked.data),
-          lastSyncedRaw: picked.rawText,
-          diskWriteError: null,
-          isDirty: false,
-          hasUnpersistedEdits: false,
-          conflict: null,
-          newerDiskFile: null,
-          bootNotice: null,
-          recentFile: {
-            source: 'file_handle',
-            fileName: picked.fileName,
-            lastOpenedAt: nowIso,
-            isDirty: false,
-          },
-          isDocumentOpen: true,
-          isSwitchingDocument: false,
-          activeTab: 'overview',
-        });
-        get().pushToast(toastText().connectedFile(picked.fileName), 'success');
-        return true;
+          rawText: picked.rawText,
+          fileName: picked.fileName,
+          nowIso: resolveNowIso(),
+        };
+
+        if (needsReplaceConfirmation(get()) && !options?.confirmReplace) {
+          stagedReplacement = staged;
+          set({ pendingReplacement: buildCandidatePreview(staged, get()) });
+          return false;
+        }
+
+        return applyStagedReplacement(staged);
       },
 
-      openDroppedFile: async (input) => {
+      openDroppedFile: async (input, options) => {
         const kv = resolveKv();
         const nowIso = resolveNowIso();
 
         if (input.kind === 'handle') {
-          const result = await openDroppedFileHandle(input.handle, { kv, nowIso });
+          const result = await openDroppedFileHandle(input.handle, {
+            kv,
+            nowIso,
+            persistHandle: false,
+          });
           if (result.mode === 'file_system') {
-            await clearFallbackWorkingCopy(kv).catch(() => {});
-            writeStoredActiveTab('overview', deps.tabStorage);
-            set({
-              storageMode: 'file_system',
-              fileConnectionStatus: 'connected',
-              fileHandle: result.handle,
-              fileName: result.fileName,
+            const staged: StagedReplacement = {
+              kind: 'file_handle',
+              handle: result.handle,
               data: result.data,
-              lastSyncedMeta: toMetaSnapshot(result.data),
-              lastSyncedRaw: result.rawText,
-              diskWriteError: null,
-              isDirty: false,
-              hasUnpersistedEdits: false,
-              conflict: null,
-              newerDiskFile: null,
-              bootNotice: null,
-              recentFile: {
-                source: 'file_handle',
-                fileName: result.fileName,
-                lastOpenedAt: nowIso,
-                isDirty: false,
-              },
-              isDocumentOpen: true,
-              isSwitchingDocument: false,
-              activeTab: 'overview',
-            });
-            get().pushToast(toastText().connectedFile(result.fileName), 'success');
-            return true;
+              rawText: result.rawText,
+              fileName: result.fileName,
+              nowIso,
+            };
+            if (needsReplaceConfirmation(get()) && !options?.confirmReplace) {
+              stagedReplacement = staged;
+              set({ pendingReplacement: buildCandidatePreview(staged, get()) });
+              return false;
+            }
+            return applyStagedReplacement(staged);
           }
 
-          await get().importFallbackJson(result.file);
-          return true;
+          return get().importFallbackJson(result.file, options);
         }
 
-        await get().importFallbackJson(input.file);
-        return true;
+        return get().importFallbackJson(input.file, options);
       },
 
       createNewFile: async (
         suggestedName = DEFAULT_FINERRA_FILENAME,
         currency: CurrencyCode = DEFAULT_CURRENCY,
+        options,
       ) => {
         const kv = resolveKv();
         const nowIso = resolveNowIso();
@@ -977,96 +1387,66 @@ export function createFinerraStore(
             host: deps.host,
             kv,
             suggestedName,
+            requireEmpty: true,
+            allowOverwriteExisting: options?.allowOverwriteExisting,
+            persistHandle: false,
           });
           if (!picked) {
             return false;
           }
 
-          await savePersistedFileHandleMeta(
-            { fileName: picked.fileName, lastOpenedAt: nowIso },
-            kv,
-          );
-          await clearFallbackWorkingCopy(kv).catch(() => {});
-          writeStoredActiveTab('overview', deps.tabStorage);
-          set({
-            storageMode: 'file_system',
-            fileConnectionStatus: 'connected',
-            fileHandle: picked.handle,
-            fileName: picked.fileName,
+          const staged: StagedReplacement = {
+            kind: 'new_file',
+            handle: picked.handle,
             data: picked.data,
-            lastSyncedMeta: toMetaSnapshot(picked.data),
-            lastSyncedRaw: picked.rawText,
-            diskWriteError: null,
-            isDirty: false,
-            hasUnpersistedEdits: false,
-            conflict: null,
-            newerDiskFile: null,
-            bootNotice: null,
-            recentFile: {
-              source: 'file_handle',
-              fileName: picked.fileName,
-              lastOpenedAt: nowIso,
-              isDirty: false,
-            },
-            isDocumentOpen: true,
-            isSwitchingDocument: false,
-            activeTab: 'overview',
-          });
-          get().pushToast(toastText().createdFile(picked.fileName), 'success');
-          return true;
+            rawText: picked.rawText,
+            fileName: picked.fileName,
+            nowIso,
+          };
+          if (needsReplaceConfirmation(get()) && !options?.confirmReplace) {
+            stagedReplacement = staged;
+            set({ pendingReplacement: buildCandidatePreview(staged, get()) });
+            return false;
+          }
+          return applyStagedReplacement(staged);
         }
 
-        await clearPersistedFileHandle(kv).catch(() => {});
-        const workingCopy = await markFallbackDirty(emptyData, {
+        const staged: StagedReplacement = {
+          kind: 'new_file',
+          data: emptyData,
           fileName: suggestedName,
-          lastExportedMeta: null,
           nowIso,
-          kv,
-        });
-        writeStoredActiveTab('overview', deps.tabStorage);
-        set({
-          fileConnectionStatus: 'disconnected',
-          fileHandle: null,
-          fileName: workingCopy.fileName,
-          data: workingCopy.data,
-          lastSyncedMeta: null,
-          lastSyncedRaw: null,
-          diskWriteError: null,
-          isDirty: true,
-          hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
-          conflict: null,
-          newerDiskFile: null,
-          bootNotice: null,
-          recentFile: {
-            source: 'fallback_copy',
-            fileName: workingCopy.fileName,
-            lastOpenedAt: workingCopy.lastSavedAt,
-            isDirty: true,
-          },
-          isDocumentOpen: true,
-          isSwitchingDocument: false,
-          activeTab: 'overview',
-        });
-        get().pushToast(
-          toastText().createdFallbackFile(workingCopy.fileName),
-          'info',
-        );
-        return true;
+        };
+        if (needsReplaceConfirmation(get()) && !options?.confirmReplace) {
+          stagedReplacement = staged;
+          set({ pendingReplacement: buildCandidatePreview(staged, get()) });
+          return false;
+        }
+        return applyStagedReplacement(staged);
       },
 
-      saveAsNewLocalFile: async (suggestedName = DEFAULT_FINERRA_FILENAME) => {
+      saveAsNewLocalFile: async (
+        suggestedName = DEFAULT_FINERRA_FILENAME,
+        options,
+      ) => {
         const kv = resolveKv();
         const currentData = parseFinerraData(get().data);
         const picked = await pickSaveFinerraFile(currentData, {
           host: deps.host,
           kv,
           suggestedName,
+          requireEmpty: true,
+          allowOverwriteExisting: options?.allowOverwriteExisting,
+          persistHandle: false,
         });
         if (!picked) {
           return false;
         }
 
         const nowIso = resolveNowIso();
+        sessionEpoch += 1;
+        latestMutationSeq = 0;
+        await savePersistedFileHandle(picked.handle, kv);
         await savePersistedFileHandleMeta(
           { fileName: picked.fileName, lastOpenedAt: nowIso },
           kv,
@@ -1080,6 +1460,8 @@ export function createFinerraStore(
           data: picked.data,
           lastSyncedMeta: toMetaSnapshot(picked.data),
           lastSyncedRaw: picked.rawText,
+          workingCopyVersion: null,
+          workingCopyRaw: null,
           diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
@@ -1177,6 +1559,8 @@ export function createFinerraStore(
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               lastSyncedRaw: writeResult.rawText,
+              workingCopyVersion: null,
+              workingCopyRaw: null,
               diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,
@@ -1256,6 +1640,8 @@ export function createFinerraStore(
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           lastSyncedRaw: null,
+          workingCopyVersion: fallback ? (fallback.copyVersion ?? null) : null,
+          workingCopyRaw: fallback ? (fallback.rawText ?? null) : null,
           diskWriteError: null,
           conflict: null,
           newerDiskFile: null,
@@ -1274,46 +1660,36 @@ export function createFinerraStore(
         get().pushToast(toastText().disconnectedFile, 'info');
       },
 
-      importFallbackJson: async (input) => {
-        const kv = resolveKv();
-        await clearPersistedFileHandle(kv).catch(() => {});
-        const workingCopy =
-          typeof input === 'string'
-            ? await importFinerraJsonText(input, {
-                fileName: get().fileName || DEFAULT_FINERRA_FILENAME,
-                nowIso: resolveNowIso(),
-                kv,
-              })
-            : await importFinerraJsonFile(input, {
-                nowIso: resolveNowIso(),
-                kv,
-              });
+      importFallbackJson: async (input, options) => {
+        // Strictly validate the candidate file BEFORE modifying any active copy or handle.
+        const currentFileName = get().fileName || DEFAULT_FINERRA_FILENAME;
+        const parsed = (() => {
+          if (typeof input === 'string') {
+            const data = parseUntrustedFinerraJson(input, currentFileName);
+            return {
+              data,
+              fileName: currentFileName,
+              rawText: serializeFinerraData(data),
+            };
+          }
+          return null;
+        })() ?? (await readFinerraJsonFile(input as Exclude<typeof input, string>));
 
-        writeStoredActiveTab('overview', deps.tabStorage);
-        set({
-          fileConnectionStatus: 'disconnected',
-          fileHandle: null,
-          data: workingCopy.data,
-          fileName: workingCopy.fileName,
-          lastSyncedMeta: workingCopy.lastExportedMeta,
-          lastSyncedRaw: null,
-          diskWriteError: null,
-          isDirty: false,
-          hasUnpersistedEdits: false,
-          conflict: null,
-          newerDiskFile: null,
-          bootNotice: null,
-          recentFile: {
-            source: 'fallback_copy',
-            fileName: workingCopy.fileName,
-            lastOpenedAt: workingCopy.lastSavedAt,
-            isDirty: false,
-          },
-          isDocumentOpen: true,
-          isSwitchingDocument: false,
-          activeTab: 'overview',
-        });
-        get().pushToast(toastText().importedFile(workingCopy.fileName), 'success');
+        const staged: StagedReplacement = {
+          kind: 'fallback_import',
+          data: parsed.data,
+          rawText: parsed.rawText,
+          fileName: parsed.fileName,
+          nowIso: resolveNowIso(),
+        };
+
+        if (needsReplaceConfirmation(get()) && !options?.confirmReplace) {
+          stagedReplacement = staged;
+          set({ pendingReplacement: buildCandidatePreview(staged, get()) });
+          return false;
+        }
+
+        return applyStagedReplacement(staged);
       },
 
       exportFallbackJson: async (filename) => {
@@ -1323,11 +1699,16 @@ export function createFinerraStore(
           fileName: targetName,
           nowIso: resolveNowIso(),
           kv: resolveKv(),
+          expectedVersion: state.workingCopyVersion,
+          expectedRaw: state.workingCopyRaw,
+          force: state.conflict?.reason === 'stale_tab' ? false : undefined,
           downloadTrigger: deps.downloadTrigger,
         });
         set({
           fileName: exported.fileName,
           lastSyncedMeta: exported.workingCopy.lastExportedMeta,
+          workingCopyVersion: exported.workingCopy.copyVersion ?? null,
+          workingCopyRaw: exported.workingCopy.rawText ?? null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -1359,16 +1740,24 @@ export function createFinerraStore(
           get().pushToast(toastText().savedToFile(state.fileName), 'success');
           return true;
         }
+        if (state.conflict) {
+          get().pushToast(toastText().conflictDetected, 'warning');
+          return false;
+        }
         const targetName = state.fileName || DEFAULT_FINERRA_FILENAME;
         const exported = await exportFinerraJsonFallback(state.data, {
           fileName: targetName,
           nowIso: resolveNowIso(),
           kv: resolveKv(),
+          expectedVersion: state.workingCopyVersion,
+          expectedRaw: state.workingCopyRaw,
           downloadTrigger: deps.downloadTrigger,
         });
         set({
           fileName: exported.fileName,
           lastSyncedMeta: exported.workingCopy.lastExportedMeta,
+          workingCopyVersion: exported.workingCopy.copyVersion ?? null,
+          workingCopyRaw: exported.workingCopy.rawText ?? null,
           isDirty: false,
           hasUnpersistedEdits: false,
           conflict: null,
@@ -1455,7 +1844,34 @@ export function createFinerraStore(
       dismissNewerDiskBanner: () => set({ newerDiskFile: null }),
 
       reloadFromDisk: async () => {
-        const handle = get().fileHandle;
+        const state = get();
+        if (state.conflict?.reason === 'stale_tab' && !state.fileHandle) {
+          const latest = await loadFallbackWorkingCopy(resolveKv());
+          if (!latest) {
+            throw new Error('No browser working copy is available to reload.');
+          }
+          set({
+            data: latest.data,
+            fileName: latest.fileName,
+            lastSyncedMeta: latest.lastExportedMeta,
+            workingCopyVersion: latest.copyVersion ?? null,
+            workingCopyRaw: latest.rawText ?? null,
+            diskWriteError: null,
+            isDirty: latest.isDirty,
+            hasUnpersistedEdits: false,
+            conflict: null,
+            newerDiskFile: null,
+            recentFile: {
+              source: 'fallback_copy',
+              fileName: latest.fileName,
+              lastOpenedAt: latest.lastSavedAt,
+              isDirty: latest.isDirty,
+            },
+          });
+          get().pushToast(toastText().reloadedFile(latest.fileName), 'success');
+          return;
+        }
+        const handle = state.fileHandle;
         if (!handle) {
           throw new Error('No local file handle is currently connected.');
         }
@@ -1466,6 +1882,8 @@ export function createFinerraStore(
           fileName: readResult.fileName,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
           lastSyncedRaw: readResult.rawText,
+          workingCopyVersion: null,
+          workingCopyRaw: null,
           diskWriteError: null,
           isDirty: false,
           hasUnpersistedEdits: false,
@@ -1497,6 +1915,39 @@ export function createFinerraStore(
       overwriteDiskWithLocal: async () => {
         return enqueuePersist(async () => {
           const state = get();
+          if (state.conflict?.reason === 'stale_tab' && !state.fileHandle) {
+            const diskBaseRevision = state.conflict.diskMeta.revision ?? state.data.meta.revision;
+            const nextRevision = Math.max(state.data.meta.revision, diskBaseRevision) + 1;
+            const forcedData = parseFinerraData({
+              ...state.data,
+              meta: {
+                ...state.data.meta,
+                revision: nextRevision,
+                updatedAt: resolveNowIso(),
+                currency: state.data.meta.currency ?? DEFAULT_CURRENCY,
+              },
+            });
+            const saved = await markFallbackDirty(forcedData, {
+              fileName: state.fileName,
+              lastExportedMeta: state.lastSyncedMeta,
+              nowIso: resolveNowIso(),
+              force: true,
+              previousReason: 'stale_tab_overwrite',
+              kv: resolveKv(),
+            });
+            set({
+              data: saved.data,
+              workingCopyVersion: saved.copyVersion ?? null,
+              workingCopyRaw: saved.rawText ?? null,
+              isDirty: true,
+              hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
+              isSaving: false,
+              conflict: null,
+              newerDiskFile: null,
+            });
+            get().pushToast(toastText().savedLocalCopyTo(state.fileName), 'success');
+            return;
+          }
           if (!state.fileHandle) {
             throw new Error('No local file handle is currently connected.');
           }
@@ -1526,6 +1977,8 @@ export function createFinerraStore(
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               lastSyncedRaw: writeResult.rawText,
+              workingCopyVersion: null,
+              workingCopyRaw: null,
               diskWriteError: null,
               isDirty: false,
               hasUnpersistedEdits: false,

@@ -1,8 +1,9 @@
 (function () {
   var BASE_PATH = '/finerra/';
   var BASE_NO_SLASH = '/finerra';
-  var BASE_SEGMENT = 'finerra';
   var STORAGE_PREFIXES = ['finerra-', 'finerra:'];
+  var WORKBOX_SCOPED_RE = /^workbox-[a-z0-9-]+-https?:\/\/[^/]+\/finerra\/$/i;
+  var FINERRA_SCOPED_RE = /^finerra-[a-z0-9-]+-https?:\/\/[^/]+\/finerra\/$/i;
   var FALLBACK_TIMEOUT_MS = 5000;
 
   try {
@@ -25,11 +26,12 @@
   }
 
   function isFinerraCacheName(name) {
-    if (typeof name !== 'string') return false;
+    if (typeof name !== 'string' || name.length === 0) return false;
     return (
+      name === 'finerra' ||
       name.indexOf('finerra-') === 0 ||
-      name.indexOf(BASE_PATH) !== -1 ||
-      name.indexOf(BASE_SEGMENT) !== -1
+      WORKBOX_SCOPED_RE.test(name) ||
+      FINERRA_SCOPED_RE.test(name)
     );
   }
 
