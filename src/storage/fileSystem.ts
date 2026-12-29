@@ -93,8 +93,8 @@ export interface FilePickerHost {
   }) => Promise<FileHandleLike>;
 }
 
-const FILE_HANDLE_STORAGE_KEY = 'finerra:file-handle:v1';
-const FILE_HANDLE_META_STORAGE_KEY = 'finerra:file-handle-meta:v1';
+export const FILE_HANDLE_STORAGE_KEY = 'finerra:file-handle:v1';
+export const FILE_HANDLE_META_STORAGE_KEY = 'finerra:file-handle-meta:v1';
 export const PRESERVED_FILE_HANDLE_KEY = 'finerra:preserved-file-handle:v1';
 export const DEFAULT_FINERRA_FILENAME = 'finance-data.json';
 
@@ -236,7 +236,7 @@ export async function clearPersistedFileHandle(
   await clearPersistedFileHandleMeta(kv);
 }
 
-async function queryFileHandlePermission(
+export async function queryFileHandlePermission(
   handle: FileHandleLike,
   mode: FilePermissionMode = 'readwrite',
 ): Promise<FilePermissionState> {
@@ -439,6 +439,7 @@ export async function writeRawFinerraDataToHandle(
     requestPermission?: boolean;
     expectedRaw?: string | null;
     expectedMeta?: MetaSnapshot | null;
+    beforeCommit?: () => Promise<void>;
   },
 ): Promise<{ data: FinerraData; lastModified: number; rawText: string }> {
   const permission = options?.requestPermission
@@ -459,15 +460,18 @@ export async function writeRawFinerraDataToHandle(
     await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
   }
 
+  await options?.beforeCommit?.();
   const writable = await openExclusiveWritable(handle);
   try {
     if (checkBaseline) {
       await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
     }
+    await options?.beforeCommit?.();
     await writable.write(serialized);
     if (checkBaseline) {
       await assertRawBaseline(handle, options.expectedRaw!, options.expectedMeta ?? null);
     }
+    await options?.beforeCommit?.();
     await writable.close();
   } catch (err) {
     if (typeof writable.abort === 'function') {
@@ -500,6 +504,7 @@ export async function writeFinerraDataWithConflictGuard(params: {
   forceOverwrite?: boolean;
   requestPermission?: boolean;
   jitterToleranceMs?: number;
+  beforeCommit?: () => Promise<void>;
 }): Promise<{ data: FinerraData; lastModified: number; rawText: string }> {
   const shouldRequest = params.requestPermission ?? Boolean(params.forceOverwrite);
   const permission = shouldRequest
@@ -529,6 +534,7 @@ export async function writeFinerraDataWithConflictGuard(params: {
     if (params.expectedRaw !== undefined && params.expectedRaw !== null) {
       return writeRawFinerraDataToHandle(params.handle, params.data, {
         requestPermission: false,
+        beforeCommit: params.beforeCommit,
         expectedRaw: params.expectedRaw,
         expectedMeta: params.expectedMeta,
       });
@@ -539,6 +545,7 @@ export async function writeFinerraDataWithConflictGuard(params: {
       assertNoWriteConflict(params.expectedMeta, disk.data, params.jitterToleranceMs);
       return writeRawFinerraDataToHandle(params.handle, params.data, {
         requestPermission: false,
+        beforeCommit: params.beforeCommit,
         expectedRaw: disk.rawText,
         expectedMeta: params.expectedMeta,
       });
@@ -547,6 +554,7 @@ export async function writeFinerraDataWithConflictGuard(params: {
 
   return writeRawFinerraDataToHandle(params.handle, params.data, {
     requestPermission: false,
+        beforeCommit: params.beforeCommit,
   });
 }
 
@@ -584,6 +592,7 @@ export async function pickExistingFinerraFile(options?: {
     return null;
   }
 
+  if (await requestFileHandlePermission(handle, 'readwrite') !== 'granted') throw new FilePermissionError('readwrite');
   const readResult = await readFinerraDataFromHandle(handle);
   if (options?.persistHandle !== false) {
     await savePersistedFileHandle(handle, options?.kv);

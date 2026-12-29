@@ -1,6 +1,20 @@
 import type { TranslationDict } from './en';
 
 export const id: TranslationDict = {
+  fileOnly: {
+    "recoveryTitle": "Salinan pemulihan",
+    "recoveryHelp": "Salinan ini belum disimpan ke file lokal Anda. Pengeditan dijeda. Simpan ke file baru, atau unduh JSON pemulihan lalu buka di browser yang didukung.",
+    "downloadRecovery": "Unduh JSON pemulihan",
+    "saveRecovery": "Simpan pemulihan ke file baru",
+    "savedFile": "Tersimpan ke file",
+    "unsupported": "Browser ini tidak dapat mengedit file lokal secara langsung. Gunakan browser desktop yang didukung seperti Chrome atau Edge untuk membuat atau mengedit file. Demo dan unduhan pemulihan tetap tersedia.",
+    "syncHelp": "Finerra tidak menyinkronkan perangkat. Gunakan file yang sama dalam folder tersinkron dan tunggu sinkronisasi selesai, atau pindahkan JSON terbaru secara manual.",
+    "fileHelp": "Pilih file JSON lokal. Perubahan disimpan langsung ke file tersebut, tanpa salinan browser yang dapat diedit.",
+    "olderCopies": "Salinan pemulihan sebelumnya",
+    "reconnect": "Hubungkan ulang file",
+    "reload": "Buka ulang file dari disk",
+    "downloadStarted": "Unduhan dimulai. Periksa folder Unduhan; salinan pemulihan tetap disimpan."
+},
   comfort: {
     demoNeedsBackup: 'Simpan atau unduh cadangan perubahan sebelum mencoba demo. Lanjutkan file Anda, lalu gunakan menu file untuk menyimpan; salinan sementara tidak dapat bertahan saat halaman dimuat ulang.', linkedFilePending: 'Salinan browser tersimpan. File tertaut masih perlu disimpan; simpan ke file atau unduh cadangan.', saveToFile: 'Simpan ke file',
     confirmDateChange: 'Muat tanggal lain dan buang nilai yang belum disimpan dalam formulir ini?', loadDate: 'Muat tanggal', keepEditing: 'Lanjutkan mengedit',

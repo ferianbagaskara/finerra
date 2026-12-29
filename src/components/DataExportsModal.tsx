@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Download,
@@ -6,7 +6,6 @@ import {
   FolderOpen,
   LogOut,
   Save,
-  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -14,7 +13,6 @@ import {
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
-import { formatFinerraFileError } from '../storage/fileSystem';
 import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
@@ -27,7 +25,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
   open,
   onOpenChange,
 }) => {
-  const { lang, t } = useI18n();
+  const { t } = useI18n();
   const storageMode = useFinerraStore((s) => s.storageMode);
   const fileConnectionStatus = useFinerraStore((s) => s.fileConnectionStatus);
   const fileName = useFinerraStore((s) => s.fileName);
@@ -39,14 +37,11 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
   const regrantFilePermission = useFinerraStore((s) => s.regrantFilePermission);
   const closeActiveDocument = useFinerraStore((s) => s.closeActiveDocument);
   const setCurrency = useFinerraStore((s) => s.setCurrency);
-  const importFallbackJson = useFinerraStore((s) => s.importFallbackJson);
-  const exportFallbackJson = useFinerraStore((s) => s.exportFallbackJson);
   const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
   const exportSnapshotsCsv = useFinerraStore((s) => s.exportSnapshotsCsv);
   const exportSelfDebtCsv = useFinerraStore((s) => s.exportSelfDebtCsv);
   const pushToast = useFinerraStore((s) => s.pushToast);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const statusLabel = (() => {
     if (fileConnectionStatus === 'connected') {
@@ -68,31 +63,11 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
     return 'bg-ink-muted';
   })();
 
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      await importFallbackJson(file);
-      onOpenChange(false);
-    } catch (err) {
-      pushToast(formatFinerraFileError(err, lang), 'error');
-    }
-  };
-
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={handleImportFile}
-          />
-
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
@@ -214,15 +189,6 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"
-                >
-                  <Upload className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>{t.dataExports.importJsonBackup}</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => {
                     closeActiveDocument();
                     onOpenChange(false);
@@ -244,13 +210,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (storageMode === 'fallback') {
-                      void exportFallbackJson().catch(() =>
-                        pushToast(t.dataExports.exportJsonFailed, 'error'),
-                      );
-                    } else {
-                      exportJsonBackup();
-                    }
+                    exportJsonBackup();
                     onOpenChange(false);
                   }}
                   className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]"

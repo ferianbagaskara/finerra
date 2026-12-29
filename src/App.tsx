@@ -10,7 +10,7 @@ import {
 import { registerWindowFocusCheck } from './storage/conflictGuard';
 import { isPersistentKvAvailable } from './storage/kv';
 import { registerBeforeUnloadGuard } from './storage/fallback';
-import { useFinerraStore } from './store/useFinerraStore';
+import { canEditFile, useFinerraStore } from './store/useFinerraStore';
 import { isDemoCopyUnsafe, isDemoSession, setDemoSession } from './store/demo';
 import { useI18n } from './store/useLanguageStore';
 const DemoPreview = lazy(() =>
@@ -70,7 +70,11 @@ export function App() {
   // Keep the existing unsaved-copy warning across preview transitions. This
   // reads only in-memory flags; it never hydrates or saves a real document.
   useEffect(
-    () => registerBeforeUnloadGuard(() => useFinerraStore.getState().isDirty),
+    () =>
+      registerBeforeUnloadGuard(() => {
+        const state = useFinerraStore.getState();
+        return state.isDirty || state.isSaving;
+      }),
     [],
   );
   const [demo, setDemo] = useState(isDemoSession);
@@ -108,7 +112,7 @@ export function App() {
 function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
   const { t } = useI18n();
   const isHydrated = useFinerraStore((s) => s.isHydrated);
-  const isDocumentOpen = useFinerraStore((s) => s.isDocumentOpen);
+  const isDocumentOpen = useFinerraStore(canEditFile);
   const pendingReplacement = useFinerraStore((s) => s.pendingReplacement);
   const activeTab = useFinerraStore((s) => s.activeTab);
   const setActiveTab = useFinerraStore((s) => s.setActiveTab);
