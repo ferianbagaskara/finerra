@@ -72,7 +72,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
           disabled={disabled || busy}
           onClick={handleArm}
           aria-label={label}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Trash2 className="h-3 w-3" aria-hidden="true" />
           <span>{t.common.delete}</span>
@@ -85,7 +85,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
         type="button"
         disabled={disabled || busy}
         onClick={handleArm}
-        className="inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3.5 py-2 text-[13px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50 min-[960px]:min-h-erra-control-desktop"
+        className="inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-3.5 py-2 text-[13px] font-medium text-delta-down transition-colors hover:border-delta-down/40 hover:bg-badge-down-bg/50 disabled:cursor-not-allowed disabled:opacity-50 min-[960px]:min-h-erra-control-desktop"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{label}</span>
@@ -108,7 +108,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
           type="button"
           disabled={busy}
           onClick={handleCancel}
-          className="cursor-pointer rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary"
+          className="cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary"
         >
           {t.common.cancel}
         </button>
@@ -132,7 +132,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
           type="button"
           disabled={busy}
           onClick={handleCancel}
-          className="cursor-pointer rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-muted hover:text-ink-primary"
+          className="cursor-pointer rounded-full border border-control-border bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-muted hover:text-ink-primary"
         >
           {t.common.cancel}
         </button>

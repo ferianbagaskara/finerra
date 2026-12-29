@@ -47,7 +47,7 @@ builds a deliberately different baseline under `.local`, not another deployment.
 
 | App | `verify:ci` preserves |
 | --- | --- |
-| Finerra | Offline `check:erra` exact token pin; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption) |
+| Finerra | Offline `check:erra` exact token pin; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption, border roles, changed-only balance updates) |
 | Gimerra | Typecheck; ESLint; unit tests; JSON fixture; anti-slop; build; all `test:browser` suites (original, AI resume, UX, file-only) |
 | Filmerra | Existing `verify` (typecheck, ESLint, unit, JSON fixtures, anti-slop, build), then all 14 `check:shell` scripts, including migration/upgrade and file safety |
 

@@ -132,7 +132,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               type="button"
               disabled={isBusy}
               onClick={() => void this.handleRefreshCache()}
-              className="inline-flex min-h-erra-control-touch flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
+              className="inline-flex min-h-erra-control-touch flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-control-border bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -159,7 +159,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className={`mt-3 inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors disabled:opacity-60 min-[960px]:min-h-erra-control-desktop ${
                 this.state.confirmResetArmed
                   ? 'border-delta-down bg-delta-down text-white hover:opacity-90 dark:text-ink-on-bright'
-                  : 'border-border-hairline bg-elevated text-delta-down hover:bg-subtle'
+                  : 'border-control-border bg-elevated text-delta-down hover:bg-subtle'
               }`}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

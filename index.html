@@ -97,13 +97,22 @@
         background: #ffffff;
         color: #111111;
         font-weight: 500;
-        border: 1px solid #e6e8ec;
+        border: 1px solid var(--erra-color-control-border, #7D8591);
       }
       .finerra-boot-btn-secondary:hover {
         background: #f6f7f9;
       }
       .finerra-boot-btn-secondary[hidden] {
         display: none;
+      }
+      .finerra-boot-btn-primary:focus-visible,
+      .finerra-boot-btn-secondary:focus-visible {
+        outline: var(--erra-control-focus-width, 2px) solid var(--erra-color-focus, #111111);
+        outline-offset: var(--erra-control-focus-offset, 2px);
+      }
+      html.dark .finerra-boot-btn-primary:focus-visible,
+      html.dark .finerra-boot-btn-secondary:focus-visible {
+        outline-color: var(--erra-color-focus, #F3F4F6);
       }
       .finerra-boot-note {
         margin: 14px 0 0;
@@ -127,7 +136,7 @@
       html.dark .finerra-boot-btn-secondary {
         background: #171a21;
         color: #f3f4f6;
-        border-color: #2a303c;
+        border-color: var(--erra-color-control-border, #828C9C);
       }
       html.dark .finerra-boot-btn-secondary:hover {
         background: #1e222b;

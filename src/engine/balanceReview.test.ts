@@ -35,97 +35,50 @@ describe('balance review', () => {
     expect(needsBalanceReview('2026-01-31', today)).toBe(true);
     expect(needsBalanceReview('2026-02-01', today)).toBe(false);
   });
-  it('excludes unchecked changes from entries and projected totals', () => {
-    const plan = planBalanceUpdates(
-      accounts,
-      snapshots,
-      today,
-      today,
-      new Set(['b']),
-      { a: 900, b: 40 },
-      {},
-    );
-    expect(plan.entries).toEqual([{ accountId: 'b', balance: 40, note: null }]);
+  it('includes only meaningfully changed balances without selection', () => {
+    const plan = planBalanceUpdates(accounts, snapshots, today, today, { a: 20, b: 40 }, {});
+    expect(plan.entries).toEqual([{ accountId: 'b', balance: 40 }]);
+    expect(plan.balanceChangedIds).toEqual(['b']);
     expect(plan.projected.total).toBe(60);
   });
-  it('does not write checked but unchanged balances', () => {
-    const plan = planBalanceUpdates(
-      accounts,
-      snapshots,
-      today,
-      today,
-      new Set(['a', 'b']),
-      { a: 20, b: 30 },
-      {},
-    );
+  it('does not write any unchanged amounts, including missing-record zero', () => {
+    const plan = planBalanceUpdates([...accounts, {id:'c',name:'Unrecorded',tier:'full_liquid'}], snapshots, today, today, { a: 20, b: 30, c: 0 }, {});
     expect(plan.entries).toEqual([]);
     expect(plan.projected.total).toBe(50);
+    expect(plan.invalid).toBe(false);
   });
-  it('preserves historical balance for note-only edits and live projection', () => {
-    const plan = planBalanceUpdates(
-      accounts,
-      snapshots,
-      '2026-01-31',
-      today,
-      new Set(['a']),
-      { a: 10 },
-      { a: 'corrected note' },
-    );
-    expect(plan.entries).toEqual([
-      { accountId: 'a', balance: 10, note: 'corrected note' },
-    ]);
+  it('preserves historical balances for exact-date note-only edits and live projection', () => {
+    const plan = planBalanceUpdates(accounts, snapshots, '2026-01-31', today, { a: 10, b: 30 }, { a:'corrected note' });
+    expect(plan.entries).toEqual([{ accountId:'a',balance:10,note:'corrected note' }]);
+    expect(plan.balanceChangedIds).toEqual([]);
+    expect(plan.noteOnlyIds).toEqual(['a']);
     expect(plan.projected.total).toBe(50);
     expect(snapshots[0]!.note).toBe('old');
   });
   it('can clear an existing note without changing its balance', () => {
-    expect(
-      planBalanceUpdates(
-        accounts,
-        snapshots,
-        '2026-01-31',
-        today,
-        new Set(['a']),
-        { a: 10 },
-        { a: '' },
-      ).entries,
-    ).toEqual([{ accountId: 'a', balance: 10, note: null }]);
+    expect(planBalanceUpdates(accounts,snapshots,'2026-01-31',today,{a:10,b:30},{a:''}).entries).toEqual([{accountId:'a',balance:10,note:null}]);
   });
-  it('does not let unchecked invalid inputs block selected valid edits', () => {
-    expect(
-      planBalanceUpdates(
-        accounts,
-        snapshots,
-        today,
-        today,
-        new Set(['b']),
-        { a: null, b: 40 },
-        {},
-      ).invalid,
-    ).toBe(false);
+  it('cannot invent a new snapshot for note-only edits on a date without a record', () => {
+    const plan=planBalanceUpdates(accounts,snapshots,today,today,{a:20,b:30},{b:'new note'});
+    expect(plan.invalid).toBe(true);expect(plan.noteNeedsBalanceIds).toEqual(['b']);expect(plan.entries).toEqual([]);
   });
-  it('rejects invalid selected inputs without inventing a balance', () => {
-    const plan = planBalanceUpdates(
-      accounts,
-      snapshots,
-      today,
-      today,
-      new Set(['a']),
-      { a: null },
-      { a: 'note' },
-    );
-    expect(plan.invalid).toBe(true);
-    expect(plan.entries).toEqual([]);
+  it('supports a note accompanying actual balance change including explicit zero',()=>{
+    const plan=planBalanceUpdates(accounts,snapshots,today,today,{a:20,b:0},{b:'closed'});
+    expect(plan.invalid).toBe(false);expect(plan.entries).toEqual([{accountId:'b',balance:0,note:'closed'}]);
   });
-  it('projects a changed historical balance only if it remains the current record', () => {
-    const plan = planBalanceUpdates(
-      accounts,
-      snapshots,
-      '2026-01-31',
-      today,
-      new Set(['b']),
-      { b: 35 },
-      {},
-    );
+  it('does not rewrite an existing legacy note when only the amount changes',()=>{
+    const raw=[{id:'legacy',accountId:'a',date:today,balance:20.12345,notes:{a:'legacy text'}}];
+    const plan=planBalanceUpdates(accounts,raw,today,today,{a:21,b:0},{a:'legacy text'});
+    expect(plan.entries).toEqual([{accountId:'a',balance:21}]);
+  });
+  it('rejects invalid drafts even beside valid changes, never coercing them to zero',()=>{
+    for(const invalid of [null,NaN,Infinity,-1,1e16]){
+      const plan=planBalanceUpdates(accounts,snapshots,today,today,{a:invalid,b:40},{});
+      expect(plan.invalid).toBe(true);expect(plan.invalidBalanceIds).toEqual(['a']);expect(plan.entries).toEqual([{accountId:'b',balance:40}]);
+    }
+  });
+  it('projects a changed historical balance only if still current',()=>{
+    const plan=planBalanceUpdates(accounts,snapshots,'2026-01-31',today,{a:10,b:35},{});
     expect(plan.projected.total).toBe(55);
   });
 });
