@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 23 — Shared borders and centered change-only balances (locally verified; publication pending)
+**Current Phase:** Phase 24 — Reliability, portability and release discipline (verified locally; publication pending)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-29
@@ -71,7 +71,7 @@
 - Pinned generated CSS and offline checksum gate; actual shared tokens now drive shell, typography, theme, cards, controls and dialogs. Existing brand/domain logic and file-only safety preserved. Corrected controlled Radix dialog focus restoration; mobile dock is 62px/48px, mobile text inputs 16px, and explicit stored appearance remains authoritative over new OS default.
 - Full `verify:ci` PASS on Node 22.24.0/npm 10.9.9, Chromium headless shell 161.0.8219.4: 162 unit tests, 16 existing + 12 UX + 6 file-only + 17 new Erra groups, including 12 viewport/theme configurations (320/390/768/960/1200/1440), keyboard/form/focus, contrast, nonempty synthetic file and same-origin prior-main build (`31f9dc94a846615676d3af3134aae82639d4c97f`) upgrade. Exact token hash and altered-copy rejection, canonical 457 assertions, production audit zero. No page/CSP/outbound errors. Browser captures before/after retain layout; actual OS picker, physical devices, other browser engines, 200% browser zoom and screen-reader checks are not run.
 - [x] **Phase 23: Shared borders and centered change-only balances** — Structural/control/quiet borders, distinct focus ring, centered 560px editor with no account selection; only meaningful changes create snapshots, explicit same-date note edits preserve exact balances, invalid fields and stale/failed writes are guarded. Full verify:ci on Node 22.24.0/npm 10.9.9 and Chromium headless shell 161.0.8219.4: 168 unit tests, all previous browser groups including prior-main upgrade (a64ff797), 550 computed border assertions and 10 bulk scenarios including exact bytes, zero, precision, 320px keyboard, privacy and disk recovery. No schema, financial-formula, workflow or dependency changes; native OS pickers, physical devices and other browser engines not exercised.
-
+- [x] **Phase 24: Reliability** — Independent profile JSON handoff and stale-save recovery; expanded responsive and keyboard regressions; measured one-pass latest-snapshot selection with randomized brute-force equivalence; inline history RED→GREEN precision/no-op/occupied date/stale safety, large-file CI correctness smoke, SemVer/lock/changelog guard, manual device and release checklist. See [RELIABILITY.md](RELIABILITY.md) and [RELEASE.md](RELEASE.md).
 ## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files.
 - Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.

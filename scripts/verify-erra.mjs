@@ -75,7 +75,7 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
     await context.close();pass('external pre-paint theme script preserves explicit preference before React');
   }
-  for (const width of [320,390,768,960,1200,1440]) for(const theme of ['light','dark']) {
+  for (const width of [320,390,768,960,1024,1200,1440]) for(const theme of ['light','dark']) {
     const desktop=width>=960, height=width<=390?568:900;
     const {context,page}=await makeContext({viewport:{width,height},colorScheme:theme,hasTouch:!desktop});
     await page.goto(url); await welcome(page);await assertTheme(page,theme);

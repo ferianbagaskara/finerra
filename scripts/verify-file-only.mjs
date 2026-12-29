@@ -143,7 +143,7 @@ const open = async (p) => {
   await p.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
 };
 try {
-  for (const width of [320, 390, 1440])
+  for (const width of [320, 390, 768, 1024, 1440])
     for (const theme of ['light', 'dark']) {
       const { page, context } = await setup({ supported: false, width, theme });
       assert(
@@ -177,7 +177,7 @@ try {
       await context.close();
     }
   mark(
-    'unsupported-6-viewports-themes-read-only-demo-and-no-edit-import-shortcut',
+    'unsupported-10-viewports-themes-read-only-demo-and-no-edit-import-shortcut',
   );
   const { page, context } = await setup();
   await disk(page, 'active.json', JSON.stringify(fixture, null, 2));

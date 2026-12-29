@@ -60,7 +60,7 @@
 - **Wealth & Liquidity:**
   - Tiers: `full_liquid`, `semi_liquid`, `non_liquid`.
   - Same-day snapshot upsert per account; untouched accounts carry forward across closed calendar months; current month plots Live Wealth; MoM `%` returns `null` when prior month is missing or `0`.
-  - Full account CRUD: create, edit (`name`, `tier`, `category`, `maturityDate`), hard delete (2-step confirmation with history warning), inline edit/delete snapshots.
+  - Full account CRUD: create, edit (`name`, `tier`, `category`, `maturityDate`), hard delete (2-step confirmation with history warning), inline edit/delete snapshots. Inline add/edit shares strict locale-aware balance validation with bulk; unchanged existing amounts are exact no-ops, date-only moves retain exact balance/notes, moves to an occupied same-account date fail closed, explicit new-date zero records are permitted.
   - 30-day maturity highlight for `non_liquid` accounts maturing within 30 calendar days or already matured.
 - **Self-Debt Payoff:**
   - Linear daily countdown over exact calendar days (`boughtDate → refreshDate`).

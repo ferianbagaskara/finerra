@@ -96,25 +96,6 @@ export function upsertSnapshotsBulk(
 }
 
 /**
- * Returns the latest snapshot for `accountId` with `date <= asOfDate`,
- * or `null` if no snapshot exists on or before `asOfDate`.
- */
-function getLatestSnapshotAsOf(
-  snapshots: readonly Snapshot[],
-  accountId: string,
-  asOfDate: ISODate,
-): Snapshot | null {
-  let latest: Snapshot | null = null;
-  for (const snap of snapshots) {
-    if (snap.accountId !== accountId || snap.date > asOfDate) continue;
-    if (latest === null || snap.date >= latest.date) {
-      latest = snap;
-    }
-  }
-  return latest;
-}
-
-/**
  * 30-day maturity highlight: true for `non_liquid` accounts with `maturityDate`
  * where `diffDays(asOfDate, maturityDate) <= 30` (includes already matured `<= 0`).
  */
@@ -135,8 +116,19 @@ function computeAccountBalances(
   snapshots: readonly Snapshot[],
   asOfDate: ISODate,
 ): AccountBalanceView[] {
+  // Scan once for this evaluation date, instead of traversing the entire
+  // history for every account. On equal dates the later input record still wins.
+  // The account iteration, tier sort and floating-point sum order are unchanged.
+  const latestByAccount = new Map<string, Snapshot>();
+  for (const snap of snapshots) {
+    if (snap.date > asOfDate) continue;
+    const latest = latestByAccount.get(snap.accountId);
+    if (latest === undefined || snap.date >= latest.date) {
+      latestByAccount.set(snap.accountId, snap);
+    }
+  }
   return accounts.map((account) => {
-    const latest = getLatestSnapshotAsOf(snapshots, account.id, asOfDate);
+    const latest = latestByAccount.get(account.id);
     const { isMaturingSoon, daysToMaturity } = evaluateMaturity(account, asOfDate);
     return {
       account,

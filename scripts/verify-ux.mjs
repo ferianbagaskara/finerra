@@ -254,13 +254,25 @@ try {
   let configurations = 0;
   for (const lang of ['en', 'id'])
     for (const theme of ['light', 'dark'])
-      for (const width of [320, 390, 1440]) {
+      for (const width of [320, 390, 768, 1024, 1440]) {
         const { page, context } = await makePage({
           lang,
           theme,
           width,
           height: width === 320 ? 568 : 900,
         });
+        const welcome = page.locator('main section').first();
+        await welcome.waitFor();
+        // Welcome may scroll vertically on small screens. Every primary control
+        // must actually be reachable, including below-fold ones.
+        for (const control of await welcome.locator('button:visible,select:visible').all()) {
+          await control.scrollIntoViewIfNeeded();
+          const rect = await control.boundingBox();
+          assert(rect && rect.x >= 0 && rect.x+rect.width <= width+1 &&
+            rect.y >= -1 && rect.y+rect.height <= page.viewportSize().height+1,
+            `Welcome control clipped at ${lang}/${theme}/${width}: ${JSON.stringify(rect)}`);
+        }
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         await page
           .getByRole('button', {
             name: lang === 'en' ? 'Try demo' : 'Coba demo',
@@ -294,9 +306,9 @@ try {
           .click();
         await openFixture(page);
         await goTab(page, 'Wealth');
-        await page
-          .getByRole('button', { name: 'Private deposit', exact: true })
-          .click();
+        const original = await disk(page);
+        const opener = page.getByRole('button', { name: 'Private deposit', exact: true });
+        await opener.click();
         const optional = page
           .locator('details')
           .filter({ has: page.locator('#account-category') });
@@ -313,7 +325,23 @@ try {
             () => document.documentElement.scrollWidth <= innerWidth + 1,
           ),
         );
-        await page.keyboard.press('Escape');
+        const dialog = page.getByRole('dialog');
+        const history = dialog.locator('details > summary').filter({hasText:lang==='en'?'Balance history':'Riwayat saldo'});
+        await history.click();
+        const edit = dialog.getByRole('button',{name:lang==='en'?/^Edit snapshot from /:/^Ubah catatan tanggal /});
+        await edit.scrollIntoViewIfNeeded();await edit.focus();await page.keyboard.press('Enter');
+        const inline = dialog.getByRole('textbox',{name:lang==='en'?'Edit snapshot balance':'Ubah saldo catatan'});
+        await inline.waitFor();await inline.scrollIntoViewIfNeeded();await inline.focus();
+        const inputBox = await inline.boundingBox(), dialogBox=await dialog.boundingBox();
+        assert(inputBox&&dialogBox&&inputBox.x>=dialogBox.x&&inputBox.x+inputBox.width<=dialogBox.x+dialogBox.width+1,'Inline balance field clipped horizontally');
+        await page.keyboard.press('Tab');
+        assert(await dialog.evaluate(e=>e.contains(document.activeElement)),'Inline keyboard focus remains inside dialog');
+        const row=inline.locator('xpath=ancestor::li');
+        await row.getByRole('button',{name:lang==='en'?'Cancel':'Batal',exact:true}).click();
+        await inline.waitFor({state:'hidden'});
+        await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+        await opener.and(page.locator(':focus')).waitFor();
+        const bulkOpener = page.getByRole('button',{name:lang==='en'?'Update balances':'Perbarui saldo',exact:true});
         await page
           .getByRole('button', {
             name: lang === 'en' ? 'Update balances' : 'Perbarui saldo',
@@ -348,6 +376,17 @@ try {
             path: `${process.env.UX_SCREENSHOT_DIR}/finerra-ux-mobile.png`,
             fullPage: true,
           });
+        await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+        await bulkOpener.and(page.locator(':focus')).waitFor();
+        await goTab(page,'Self-Debt');
+        const addPurchase=page.getByRole('button',{name:lang==='en'?'Add purchase':'Tambah barang',exact:true}).first();
+        await addPurchase.click();await dialog.waitFor();
+        const purchaseBox=await dialog.boundingBox();
+        assert(purchaseBox&&purchaseBox.x>=0&&purchaseBox.y>=0&&purchaseBox.x+purchaseBox.width<=width+1&&purchaseBox.y+purchaseBox.height<=page.viewportSize().height+1,'Purchase dialog fits viewport');
+        await page.keyboard.press('Tab');assert(await dialog.evaluate(e=>e.contains(document.activeElement)));
+        await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await addPurchase.and(page.locator(':focus')).waitFor();
+        assert.equal(await disk(page),original,'Navigating and canceling every editor must not write');
+        assert.equal(await page.evaluate(()=>window.__writes),0);
         assert.deepEqual(await page.evaluate(() => window.__csp), []);
         await context.close();
         configurations++;

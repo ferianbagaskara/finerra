@@ -11,12 +11,15 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview",
-    "verify:browser": "node scripts/verify-browser.mjs && node scripts/verify-ux.mjs && node scripts/verify-file-only.mjs && node scripts/verify-erra.mjs && node scripts/verify-border-roles.mjs && node scripts/verify-bulk-balances.mjs",
+    "verify:browser": "node scripts/verify-browser.mjs && node scripts/verify-ux.mjs && node scripts/verify-file-only.mjs && node scripts/verify-erra.mjs && node scripts/verify-border-roles.mjs && node scripts/verify-bulk-balances.mjs && node scripts/verify-inline-snapshot.mjs && node scripts/verify-portability.mjs && node scripts/benchmark-local.mjs --smoke",
     "verify:ux": "node scripts/verify-ux.mjs",
     "verify:file-only": "node scripts/verify-file-only.mjs",
     "verify:upgrade": "node scripts/verify-file-upgrade.mjs",
-    "verify:ci": "npm run check:erra && npm run typecheck && npm run lint && npm test && npm run build && npm run verify:browser",
-    "check:erra": "node scripts/check-erra-tokens.mjs"
+    "verify:ci": "npm run check:erra && npm run check:release && npm run typecheck && npm run lint && npm test && npm run build && npm run verify:browser",
+    "check:erra": "node scripts/check-erra-tokens.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "verify:portability": "node scripts/verify-portability.mjs",
+    "benchmark:local": "node scripts/benchmark-engine.mjs && node scripts/benchmark-local.mjs"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.2.5",

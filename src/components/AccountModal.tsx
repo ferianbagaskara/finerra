@@ -8,10 +8,13 @@ import { isValidISODate, todayISODate } from '../engine/dates';
 import {
   LIQUIDITY_TIERS,
   type Account,
+  type FinerraData,
   type LiquidityTier,
   type Snapshot,
 } from '../engine/types';
 import { formatCurrency, formatShortDate, getTierMeta } from '../lib/format';
+import { formatBulkBalance, parseBulkBalance } from '../lib/bulkBalanceInput';
+import type { Language } from '../i18n';
 import {
   formatAmountInput,
   formatLiveAmountString,
@@ -20,6 +23,8 @@ import {
 import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+
+type BalanceDraft = { raw: string; lang: Language };
 
 interface AccountModalProps {
   open: boolean;
@@ -63,12 +68,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   // Add snapshot inline state (edit mode)
   const [showAddSnapshot, setShowAddSnapshot] = useState(false);
   const [newSnapDate, setNewSnapDate] = useState(() => todayISODate());
-  const [newSnapBalance, setNewSnapBalance] = useState('');
+  const [newSnapBalance, setNewSnapBalance] = useState<BalanceDraft>({ raw: '', lang });
+  const newSnapshotBaseline = useRef<FinerraData | undefined>(undefined);
 
   // Edit snapshot inline state (edit mode)
   const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
   const [editSnapDate, setEditSnapDate] = useState('');
-  const [editSnapBalance, setEditSnapBalance] = useState('');
+  const [editSnapBalance, setEditSnapBalance] = useState<BalanceDraft>({ raw: '', lang });
+  const editSnapshotBaseline = useRef<FinerraData | undefined>(undefined);
+  const inlineSaveLock = useRef(false);
 
   const prevLangRef = useRef(lang);
 
@@ -80,7 +88,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setShowAddSnapshot(false);
     setEditingSnapId(null);
     setNewSnapDate(todayISODate());
-    setNewSnapBalance('');
+    setNewSnapBalance({ raw: '', lang });
+    newSnapshotBaseline.current = undefined;
+    editSnapshotBaseline.current = undefined;
     prevLangRef.current = lang;
 
     if (account) {
@@ -107,8 +117,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return parsed === null ? '' : formatAmountInput(parsed, lang);
     };
     setInitialBalance((v) => reformat(v));
-    setNewSnapBalance((v) => reformat(v));
-    setEditSnapBalance((v) => reformat(v));
+    // A valid draft can change display locale without losing imported precision.
+    // Keep invalid drafts in the locale in which they were typed until corrected.
+    const reformatExact = (draft: BalanceDraft, baseline: number): BalanceDraft => {
+      const parsed = parseBulkBalance(draft.raw, draft.lang, baseline);
+      return parsed === null ? draft : { raw: formatBulkBalance(parsed, lang), lang };
+    };
+    setNewSnapBalance((v) => reformatExact(v, newSnapshotBaseline.current?.snapshots.find(
+      (snap) => snap.accountId === account?.id && snap.date === newSnapDate,
+    )?.balance ?? 0));
+    setEditSnapBalance((v) => reformatExact(v, editSnapshotBaseline.current?.snapshots.find(
+      (snap) => snap.id === editingSnapId,
+    )?.balance ?? 0));
   }, [lang]);
 
   const accountSnapshots = useMemo<Snapshot[]>(() => {
@@ -122,8 +142,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     (snapshot) => snapshot.date <= todayISODate(),
   );
 
+  const existingNewSnapshot = newSnapshotBaseline.current?.snapshots.find(
+    (snap) => snap.accountId === account?.id && snap.date === newSnapDate,
+  );
+  const existingEditedSnapshot = editSnapshotBaseline.current?.snapshots.find(
+    (snap) => snap.id === editingSnapId,
+  );
+  const newSnapshotAmount = parseBulkBalance(newSnapBalance.raw, newSnapBalance.lang, existingNewSnapshot?.balance ?? 0);
+  const editedSnapshotAmount = parseBulkBalance(editSnapBalance.raw, editSnapBalance.lang, existingEditedSnapshot?.balance ?? 0);
+  const editDateOccupied = Boolean(existingEditedSnapshot && editSnapDate !== existingEditedSnapshot.date &&
+    editSnapshotBaseline.current?.snapshots.some((snap) => snap.id !== editingSnapId &&
+      snap.accountId === existingEditedSnapshot.accountId && snap.date === editSnapDate));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inlineSaveLock.current) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       setFormError(t.accountModal.errNameRequired);
@@ -178,56 +211,113 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
+  const beginAddSnapshot = () => {
+    if (inlineSaveLock.current) return;
+    if (showAddSnapshot) {
+      setShowAddSnapshot(false);
+      newSnapshotBaseline.current = undefined;
+      return;
+    }
+    newSnapshotBaseline.current = useFinerraStore.getState().data;
+    setNewSnapBalance({ raw: '', lang });
+    setShowAddSnapshot(true);
+  };
+
   const handleAddSnapshot = async () => {
-    if (!account) return;
+    if (!account || inlineSaveLock.current || isSaving) return;
     if (!isValidISODate(newSnapDate)) {
       pushToast(t.accountModal.invalidSnapDateToast, 'error');
       return;
     }
-    const parsed = parseAmountInput(newSnapBalance, lang);
-    if (parsed === null) {
+    if (newSnapshotAmount === null) {
       pushToast(t.accountModal.invalidSnapBalanceToast, 'error');
       return;
     }
+    const expectedData = newSnapshotBaseline.current;
+    if (!expectedData || useFinerraStore.getState().data !== expectedData) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    if (existingNewSnapshot && newSnapshotAmount === existingNewSnapshot.balance) {
+      // An identical same-date upsert must not create a new revision.
+      setShowAddSnapshot(false);
+      setNewSnapBalance({ raw: '', lang });
+      return;
+    }
+    inlineSaveLock.current = true;
+    setIsSaving(true);
     try {
       await bulkUpdateBalances(
-        [{ accountId: account.id, balance: parsed }],
+        [{ accountId: account.id, balance: newSnapshotAmount }],
         newSnapDate,
+        expectedData,
       );
       pushToast(t.accountModal.savedSnapToast, 'success');
       setShowAddSnapshot(false);
-      setNewSnapBalance('');
+      setNewSnapBalance({ raw: '', lang });
     } catch {
       pushToast(t.accountModal.saveSnapFailedToast, 'error');
+    } finally {
+      inlineSaveLock.current = false;
+      setIsSaving(false);
     }
   };
 
   const startEditSnapshot = (snap: Snapshot) => {
+    if (inlineSaveLock.current) return;
+    const expectedData = useFinerraStore.getState().data;
+    if (expectedData.snapshots.find((entry) => entry.id === snap.id) !== snap) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    editSnapshotBaseline.current = expectedData;
     setEditingSnapId(snap.id);
     setEditSnapDate(snap.date);
-    setEditSnapBalance(formatAmountInput(snap.balance, lang));
+    setEditSnapBalance({ raw: formatBulkBalance(snap.balance, lang), lang });
   };
 
   const handleSaveSnapshotEdit = async (snapId: string) => {
+    if (inlineSaveLock.current || isSaving) return;
     if (!isValidISODate(editSnapDate)) {
       pushToast(t.accountModal.invalidSnapDateToast, 'error');
       return;
     }
-    const parsed = parseAmountInput(editSnapBalance, lang);
-    if (parsed === null) {
+    if (editedSnapshotAmount === null) {
       pushToast(t.accountModal.invalidSnapBalanceToast, 'error');
       return;
     }
+    if (editDateOccupied) {
+      pushToast(t.accountModal.snapshotDateOccupied, 'error');
+      return;
+    }
+    const expectedData = editSnapshotBaseline.current;
+    if (!expectedData || !existingEditedSnapshot || useFinerraStore.getState().data !== expectedData) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    if (editSnapDate === existingEditedSnapshot.date && editedSnapshotAmount === existingEditedSnapshot.balance) {
+      setEditingSnapId(null);
+      return;
+    }
+    inlineSaveLock.current = true;
+    setIsSaving(true);
     try {
-      await updateSnapshot(snapId, { date: editSnapDate, balance: parsed });
+      await updateSnapshot(snapId, {
+        ...(editSnapDate !== existingEditedSnapshot.date ? { date: editSnapDate } : {}),
+        ...(editedSnapshotAmount !== existingEditedSnapshot.balance ? { balance: editedSnapshotAmount } : {}),
+      }, expectedData);
       pushToast(t.accountModal.updatedSnapToast, 'success');
       setEditingSnapId(null);
     } catch {
       pushToast(t.accountModal.updateSnapFailedToast, 'error');
+    } finally {
+      inlineSaveLock.current = false;
+      setIsSaving(false);
     }
   };
 
   const handleDeleteSnapshot = async (snapId: string) => {
+    if (inlineSaveLock.current) return;
     try {
       await deleteSnapshot(snapId);
       pushToast(t.accountModal.deletedSnapToast, 'success');
@@ -238,7 +328,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   const handleDeleteAccount = async () => {
-    if (!account) return;
+    if (!account || inlineSaveLock.current) return;
     try {
       await deleteAccount(account.id);
       pushToast(t.accountModal.deletedToast(account.name), 'success');
@@ -249,7 +339,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!inlineSaveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/25 dark:bg-black/50" />
         <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
@@ -468,7 +558,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     </h3>
                     <button
                       type="button"
-                      onClick={() => setShowAddSnapshot((v) => !v)}
+                      onClick={beginAddSnapshot}
+                      disabled={isSaving}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <Plus className="h-3 w-3" aria-hidden="true" />
@@ -482,6 +573,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         type="date"
                         aria-label={t.accountModal.newSnapDateAria}
                         value={newSnapDate}
+                        disabled={isSaving}
                         onChange={(e) => setNewSnapDate(e.target.value)}
                         className="rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                       />
@@ -493,13 +585,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           type="text"
                           inputMode="decimal"
                           aria-label={t.accountModal.newSnapBalanceAria}
-                          value={newSnapBalance}
+                          value={newSnapBalance.raw}
+                          aria-invalid={newSnapshotAmount === null}
+                          aria-describedby={newSnapshotAmount === null ? 'new-snapshot-balance-error' : undefined}
+                          disabled={isSaving}
                           onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) =>
-                            setNewSnapBalance(
-                              formatLiveAmountString(e.target.value, lang),
-                            )
-                          }
+                          onChange={(e) => setNewSnapBalance({ raw: e.target.value, lang })}
+                          onBlur={() => {
+                            if (newSnapshotAmount !== null) setNewSnapBalance({ raw: formatBulkBalance(newSnapshotAmount, lang), lang });
+                          }}
                           placeholder="0"
                           className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
                         />
@@ -507,10 +601,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleAddSnapshot()}
-                        className="cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                        disabled={isSaving || newSnapshotAmount === null}
+                        className="cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t.common.save}
                       </button>
+                      {newSnapshotAmount === null && <p id="new-snapshot-balance-error" className="w-full text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
                     </div>
                   )}
 
@@ -532,6 +628,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 type="date"
                                 aria-label={t.accountModal.editSnapDateAria}
                                 value={editSnapDate}
+                                aria-invalid={editDateOccupied}
+                                aria-describedby={editDateOccupied ? 'edit-snapshot-date-error' : undefined}
+                                disabled={isSaving}
                                 onChange={(e) =>
                                   setEditSnapDate(e.target.value)
                                 }
@@ -547,16 +646,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   aria-label={
                                     t.accountModal.editSnapBalanceAria
                                   }
-                                  value={editSnapBalance}
+                                  value={editSnapBalance.raw}
+                                  aria-invalid={editedSnapshotAmount === null}
+                                  aria-describedby={editedSnapshotAmount === null ? 'edit-snapshot-balance-error' : undefined}
+                                  disabled={isSaving}
                                   onFocus={(e) => e.currentTarget.select()}
-                                  onChange={(e) =>
-                                    setEditSnapBalance(
-                                      formatLiveAmountString(
-                                        e.target.value,
-                                        lang,
-                                      ),
-                                    )
-                                  }
+                                  onChange={(e) => setEditSnapBalance({ raw: e.target.value, lang })}
+                                  onBlur={() => {
+                                    if (editedSnapshotAmount !== null) setEditSnapBalance({ raw: formatBulkBalance(editedSnapshotAmount, lang), lang });
+                                  }}
                                   className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
                                 />
                               </div>
@@ -566,18 +664,22 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   onClick={() =>
                                     void handleSaveSnapshotEdit(snap.id)
                                   }
-                                  className="cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                                  disabled={isSaving || editedSnapshotAmount === null || editDateOccupied}
+                                  className="cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {t.common.save}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingSnapId(null)}
-                                  className="cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary"
+                                  disabled={isSaving}
+                                  className="cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {t.common.cancel}
                                 </button>
                               </div>
+                              {editDateOccupied && <p id="edit-snapshot-date-error" className="w-full text-[12px] text-delta-down">{t.accountModal.snapshotDateOccupied}</p>}
+                              {editedSnapshotAmount === null && <p id="edit-snapshot-balance-error" className="w-full text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
                             </li>
                           );
                         }
