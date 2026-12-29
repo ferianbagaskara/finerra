@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { DEFAULT_CURRENCY, type CurrencyCode } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
+import { balanceRecency } from '../engine/balanceReview';
 import {
   computeSelfDebtTotals,
   evaluateSelfDebtItems,
@@ -35,7 +36,7 @@ import {
   getTierMeta,
 } from '../lib/format';
 import { getChartPalette } from '../lib/theme';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
 import { useThemeStore } from '../store/useThemeStore';
 
@@ -109,14 +110,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onOpenAddPurchase,
 }) => {
   const { lang, t } = useI18n();
-  const accounts = useFinerraStore((s) => s.data.accounts);
-  const snapshots = useFinerraStore((s) => s.data.snapshots);
-  const selfDebtItems = useFinerraStore((s) => s.data.selfDebtItems);
-  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const insightsRange = useFinerraStore((s) => s.insightsRange);
-  const setInsightsRange = useFinerraStore((s) => s.setInsightsRange);
-  const setActiveTab = useFinerraStore((s) => s.setActiveTab);
-  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
+  const accounts = useFinerraView((s) => s.data.accounts);
+  const snapshots = useFinerraView((s) => s.data.snapshots);
+  const selfDebtItems = useFinerraView((s) => s.data.selfDebtItems);
+  const currency = useFinerraView((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const insightsRange = useFinerraView((s) => s.insightsRange);
+  const setInsightsRange = useFinerraView((s) => s.setInsightsRange);
+  const setActiveTab = useFinerraView((s) => s.setActiveTab);
+  const privacyBlur = useFinerraView((s) => s.privacyBlur);
   const theme = useThemeStore((s) => s.theme);
   const chart = useMemo(() => getChartPalette(theme), [theme]);
 
@@ -140,6 +141,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const debtTotals = useMemo(() => computeSelfDebtTotals(debtViews), [debtViews]);
   const debtPreview = useMemo(() => selectSelfDebtPreview(debtViews, 3), [debtViews]);
 
+  const recency = balanceRecency(summary);
   const momPositive = summary.momPercent !== null && summary.momPercent >= 0;
   const deltaPositive = summary.momDelta !== null && summary.momDelta >= 0;
 
@@ -176,8 +178,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
             </p>
             <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
-              {t.overview.asOf(formatShortDate(summary.asOfDate, lang))}
+              {recency.latest ? t.comfort.latestBalance(formatShortDate(recency.latest, lang)) : t.comfort.noBalances}
             </p>
+            <p className="mt-1 text-[12px] text-ink-muted tabular-nums">{t.comfort.reviewCoverage(recency.recordedThisMonth, recency.total)}</p>
           </div>
 
           <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
@@ -202,6 +205,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <p className="mt-2 text-[12px] text-ink-muted">
               {summary.momDelta === null ? t.overview.noPriorMonth : t.overview.vsPriorMonth}
             </p>
+            <p className="mt-1 text-[12px] text-ink-muted">{t.comfort.growthMeaning}</p>
           </div>
 
           <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
@@ -227,6 +231,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 {t.common.perMonth}
               </PrivacyValue>
             </p>
+            <p className="mt-1 text-[12px] text-ink-muted">{t.comfort.debtMeaning}</p>
           </div>
         </section>
       </div>
@@ -239,7 +244,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               {t.overview.totalWealth}
             </h2>
             <p className="mt-0.5 text-[12px] text-ink-muted">
-              {t.overview.totalWealthChartSubtitle}
+              {t.comfort.wealthMeaning}
             </p>
           </div>
           <RangePills

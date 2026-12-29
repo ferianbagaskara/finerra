@@ -8,8 +8,14 @@ import {
   useKeyboardShortcuts,
 } from './hooks/useKeyboardShortcuts';
 import { registerWindowFocusCheck } from './storage/conflictGuard';
+import { isPersistentKvAvailable } from './storage/kv';
 import { registerBeforeUnloadGuard } from './storage/fallback';
 import { useFinerraStore } from './store/useFinerraStore';
+import { isDemoCopyUnsafe, isDemoSession, setDemoSession } from './store/demo';
+import { useI18n } from './store/useLanguageStore';
+const DemoPreview = lazy(() =>
+  import('./components/DemoPreview').then((m) => ({ default: m.DemoPreview })),
+);
 
 const AppShell = lazy(() =>
   import('./components/AppShell').then((m) => ({ default: m.AppShell })),
@@ -32,10 +38,14 @@ const BulkUpdateDrawer = lazy(() =>
   })),
 );
 const AccountModal = lazy(() =>
-  import('./components/AccountModal').then((m) => ({ default: m.AccountModal })),
+  import('./components/AccountModal').then((m) => ({
+    default: m.AccountModal,
+  })),
 );
 const SelfDebtModal = lazy(() =>
-  import('./components/SelfDebtModal').then((m) => ({ default: m.SelfDebtModal })),
+  import('./components/SelfDebtModal').then((m) => ({
+    default: m.SelfDebtModal,
+  })),
 );
 
 const TabFallback = () => (
@@ -57,6 +67,46 @@ interface SelfDebtModalState {
 }
 
 export function App() {
+  // Keep the existing unsaved-copy warning across preview transitions. This
+  // reads only in-memory flags; it never hydrates or saves a real document.
+  useEffect(
+    () => registerBeforeUnloadGuard(() => useFinerraStore.getState().isDirty),
+    [],
+  );
+  const [demo, setDemo] = useState(isDemoSession);
+  const startDemo = () => {
+    const live = useFinerraStore.getState();
+    if (
+      live.isSaving ||
+      live.pendingReplacement ||
+      isDemoCopyUnsafe(
+        live.isDirty,
+        live.hasUnpersistedEdits,
+        isPersistentKvAvailable(),
+      )
+    )
+      return false;
+    // If session storage is blocked, do not enter a preview that could silently
+    // resume a real file after refresh. The downloadable example remains usable.
+    if (!setDemoSession(true)) return false;
+    setDemo(true);
+    return true;
+  };
+  const exitDemo = () => {
+    setDemoSession(false);
+    setDemo(false);
+  };
+  return demo ? (
+    <Suspense fallback={<TabFallback />}>
+      <DemoPreview onExit={exitDemo} />
+    </Suspense>
+  ) : (
+    <LiveApp onTryDemo={startDemo} />
+  );
+}
+
+function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
+  const { t } = useI18n();
   const isHydrated = useFinerraStore((s) => s.isHydrated);
   const isDocumentOpen = useFinerraStore((s) => s.isDocumentOpen);
   const pendingReplacement = useFinerraStore((s) => s.pendingReplacement);
@@ -65,7 +115,9 @@ export function App() {
   const togglePrivacyBlur = useFinerraStore((s) => s.togglePrivacyBlur);
   const quickSave = useFinerraStore((s) => s.quickSave);
   const hydrateStorage = useFinerraStore((s) => s.hydrateStorage);
-  const checkDiskOnWindowFocus = useFinerraStore((s) => s.checkDiskOnWindowFocus);
+  const checkDiskOnWindowFocus = useFinerraStore(
+    (s) => s.checkDiskOnWindowFocus,
+  );
 
   const [bulkUpdateOpen, setBulkUpdateOpen] = useState(false);
   const [dataExportsOpen, setDataExportsOpen] = useState(false);
@@ -79,14 +131,12 @@ export function App() {
   });
 
   useEffect(() => {
-    void hydrateStorage();
+    if (!useFinerraStore.getState().isHydrated) void hydrateStorage();
     const unsubFocus = registerWindowFocusCheck(async () => {
       await checkDiskOnWindowFocus();
     });
-    const unsubUnload = registerBeforeUnloadGuard(() => useFinerraStore.getState().isDirty);
     return () => {
       unsubFocus();
-      unsubUnload();
     };
   }, [hydrateStorage, checkDiskOnWindowFocus]);
 
@@ -168,7 +218,7 @@ export function App() {
   if (!isDocumentOpen) {
     return (
       <>
-        <ConnectionGate />
+        <ConnectionGate onTryDemo={onTryDemo} />
         <ReplaceDocumentDialog />
         <ToastContainer />
       </>
@@ -177,7 +227,9 @@ export function App() {
 
   return (
     <>
-      <Suspense fallback={<div className="min-h-screen bg-canvas" aria-busy="true" />}>
+      <Suspense
+        fallback={<div className="min-h-screen bg-canvas" aria-busy="true" />}
+      >
         <AppShell
           onOpenBulkUpdate={openBulkUpdate}
           onOpenAddPurchase={openAddPurchase}
@@ -202,6 +254,21 @@ export function App() {
               <SelfDebtPage
                 onOpenAddPurchase={openAddPurchase}
                 onEditPurchase={openEditPurchase}
+                onReopenPurchase={(id, name) => {
+                  const store = useFinerraStore.getState();
+                  void store.reopenSelfDebt(id).then(
+                    () =>
+                      store.pushToast(
+                        t.selfDebt.reopenedToast(name),
+                        'success',
+                      ),
+                    () =>
+                      store.pushToast(
+                        t.selfDebt.reopenFailedToast(name),
+                        'error',
+                      ),
+                  );
+                }}
               />
             )}
             {activeTab === 'insights' && <InsightsPage />}

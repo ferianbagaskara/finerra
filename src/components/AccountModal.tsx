@@ -1,9 +1,15 @@
+import { PrivacyValue } from './PrivacyValue';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Pencil, Plus, X } from 'lucide-react';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { isValidISODate, todayISODate } from '../engine/dates';
-import { LIQUIDITY_TIERS, type Account, type LiquidityTier, type Snapshot } from '../engine/types';
+import {
+  LIQUIDITY_TIERS,
+  type Account,
+  type LiquidityTier,
+  type Snapshot,
+} from '../engine/types';
 import { formatCurrency, formatShortDate, getTierMeta } from '../lib/format';
 import {
   formatAmountInput,
@@ -29,7 +35,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const snapshots = useFinerraStore((s) => s.data.snapshots);
-  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const currency = useFinerraStore(
+    (s) => s.data.meta.currency ?? DEFAULT_CURRENCY,
+  );
   const currencySymbol = getCurrencySymbol(currency);
   const createAccount = useFinerraStore((s) => s.createAccount);
   const updateAccount = useFinerraStore((s) => s.updateAccount);
@@ -44,6 +52,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [name, setName] = useState('');
   const [tier, setTier] = useState<LiquidityTier>('full_liquid');
   const [category, setCategory] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [maturityDate, setMaturityDate] = useState('');
   const [initialBalance, setInitialBalance] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -64,6 +73,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   useEffect(() => {
     if (!open) return;
     setFormError(null);
+    setDetailsOpen(Boolean(account?.category || account?.maturityDate));
     setIsSaving(false);
     setShowAddSnapshot(false);
     setEditingSnapId(null);
@@ -106,6 +116,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [account, snapshots]);
 
+  const currentSnapshot = accountSnapshots.find(
+    (snapshot) => snapshot.date <= todayISODate(),
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
@@ -114,12 +128,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return;
     }
 
-    if (tier === 'non_liquid' && maturityDate && !isValidISODate(maturityDate)) {
+    if (
+      tier === 'non_liquid' &&
+      maturityDate &&
+      !isValidISODate(maturityDate)
+    ) {
+      setDetailsOpen(true);
       setFormError(t.accountModal.errMaturityInvalid);
       return;
     }
 
-    const parsedInit = initialBalance.trim() ? parseAmountInput(initialBalance, lang) : null;
+    const parsedInit = initialBalance.trim()
+      ? parseAmountInput(initialBalance, lang)
+      : null;
     if (!isEdit && initialBalance.trim() && parsedInit === null) {
       setFormError(t.accountModal.errInitialBalanceInvalid);
       return;
@@ -133,7 +154,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           name: trimmedName,
           tier,
           category: category.trim() || null,
-          maturityDate: tier === 'non_liquid' && maturityDate ? maturityDate : null,
+          maturityDate:
+            tier === 'non_liquid' && maturityDate ? maturityDate : null,
         });
         pushToast(t.accountModal.updatedToast(trimmedName), 'success');
       } else {
@@ -166,7 +188,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return;
     }
     try {
-      await bulkUpdateBalances([{ accountId: account.id, balance: parsed }], newSnapDate);
+      await bulkUpdateBalances(
+        [{ accountId: account.id, balance: parsed }],
+        newSnapDate,
+      );
       pushToast(t.accountModal.savedSnapToast, 'success');
       setShowAddSnapshot(false);
       setNewSnapBalance('');
@@ -246,7 +271,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto px-5 py-4">
-            <form id="account-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form
+              id="account-form"
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-4"
+            >
               <div>
                 <label
                   htmlFor="account-name"
@@ -261,7 +290,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t.accountModal.namePlaceholder}
-                  className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                  className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[16px] min-[960px]:text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
                 />
               </div>
 
@@ -269,7 +298,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <span className="mb-1.5 block text-[12px] font-medium text-ink-primary">
                   {t.accountModal.tierLabel}
                 </span>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                  role="group"
+                  aria-describedby="account-tier-help"
+                >
                   {LIQUIDITY_TIERS.map((tierKey) => {
                     const meta = getTierMeta(tierKey, lang);
                     const selected = tier === tierKey;
@@ -278,8 +311,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         key={tierKey}
                         type="button"
                         aria-pressed={selected}
-                        onClick={() => setTier(tierKey)}
-                        className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-medium transition-colors ${
+                        onClick={() => {
+                          setTier(tierKey);
+                          if (tierKey === 'non_liquid') setDetailsOpen(true);
+                        }}
+                        className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-medium transition-colors ${
                           selected
                             ? 'border-pill-active bg-pill-active text-pill-active-ink'
                             : 'border-border-hairline bg-surface text-ink-primary hover:bg-canvas'
@@ -295,46 +331,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     );
                   })}
                 </div>
+                <p
+                  id="account-tier-help"
+                  className="mt-2 text-[12px] text-ink-muted"
+                >
+                  {t.comfort.tierHelp[tier]}
+                </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="account-category"
-                    className="mb-1.5 block text-[12px] font-medium text-ink-primary"
-                  >
-                    {t.accountModal.categoryLabel}{' '}
-                    <span className="font-normal text-ink-muted">{t.common.optional}</span>
-                  </label>
-                  <input
-                    id="account-category"
-                    type="text"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    placeholder={t.accountModal.categoryPlaceholder}
-                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
-                  />
-                </div>
-
-                {tier === 'non_liquid' && (
-                  <div>
-                    <label
-                      htmlFor="account-maturity"
-                      className="mb-1.5 block text-[12px] font-medium text-ink-primary"
-                    >
-                      {t.accountModal.maturityLabel}{' '}
-                      <span className="font-normal text-ink-muted">{t.common.optional}</span>
-                    </label>
-                    <input
-                      id="account-maturity"
-                      type="date"
-                      value={maturityDate}
-                      onChange={(e) => setMaturityDate(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
-                    />
-                  </div>
-                )}
-
                 {!isEdit && (
                   <div>
                     <label
@@ -342,7 +347,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                     >
                       {t.accountModal.initialBalanceLabel}{' '}
-                      <span className="font-normal text-ink-muted">{t.common.optional}</span>
+                      <span className="font-normal text-ink-muted">
+                        {t.common.optional}
+                      </span>
                     </label>
                     <div className="flex min-h-[44px] items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate min-[960px]:min-h-[40px]">
                       <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
@@ -355,18 +362,75 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         value={initialBalance}
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) =>
-                          setInitialBalance(formatLiveAmountString(e.target.value, lang))
+                          setInitialBalance(
+                            formatLiveAmountString(e.target.value, lang),
+                          )
                         }
                         placeholder="0"
-                        className="w-full bg-transparent text-right text-[14px] text-ink-primary tabular-nums outline-none"
+                        className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] text-ink-primary tabular-nums outline-none"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
+              <details
+                open={detailsOpen}
+                onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
+                className="rounded-xl border border-border-hairline p-3"
+              >
+                <summary className="min-h-[44px] cursor-pointer content-center text-[13px] font-medium">
+                  {t.comfort.optionalDetails}
+                  {maturityDate && tier === 'non_liquid'
+                    ? ` · ${formatShortDate(maturityDate, lang)}`
+                    : ''}
+                </summary>
+                <div>
+                  <label
+                    htmlFor="account-category"
+                    className="mb-1.5 block text-[12px] font-medium text-ink-primary"
+                  >
+                    {t.accountModal.categoryLabel}{' '}
+                    <span className="font-normal text-ink-muted">
+                      {t.common.optional}
+                    </span>
+                  </label>
+                  <input
+                    id="account-category"
+                    type="text"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    placeholder={t.accountModal.categoryPlaceholder}
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[16px] min-[960px]:text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                  />
+                </div>
+                {tier === 'non_liquid' && (
+                  <div>
+                    <label
+                      htmlFor="account-maturity"
+                      className="mb-1.5 block text-[12px] font-medium text-ink-primary"
+                    >
+                      {t.accountModal.maturityLabel}{' '}
+                      <span className="font-normal text-ink-muted">
+                        {t.common.optional}
+                      </span>
+                    </label>
+                    <input
+                      id="account-maturity"
+                      type="date"
+                      value={maturityDate}
+                      onChange={(e) => setMaturityDate(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[16px] min-[960px]:text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                    />
+                  </div>
+                )}
+              </details>
+
               {formError && (
-                <p role="alert" className="text-[12px] font-medium text-delta-down">
+                <p
+                  role="alert"
+                  className="text-[12px] font-medium text-delta-down"
+                >
                   {formError}
                 </p>
               )}
@@ -375,164 +439,198 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             {/* Edit-only: Inline Snapshot History */}
             {isEdit && account && (
               <section className="mt-6 border-t border-border-hairline pt-5">
-                <div className="flex items-center justify-between gap-2 pb-3">
-                  <h3 className="text-[13px] font-semibold text-ink-primary">
-                    {t.accountModal.snapshotHistory}{' '}
-                    <span className="font-normal text-ink-muted tabular-nums">
+                {currentSnapshot && (
+                  <p className="mb-3 text-[13px] text-ink-muted tabular-nums">
+                    {t.comfort.latestBalance(
+                      formatShortDate(currentSnapshot.date, lang),
+                    )}
+                    :{' '}
+                    <PrivacyValue>
+                      {formatCurrency(currentSnapshot.balance, currency, lang)}
+                    </PrivacyValue>
+                  </p>
+                )}
+                <details>
+                  <summary className="min-h-[44px] cursor-pointer content-center text-[13px] font-semibold">
+                    {t.comfort.balanceHistory}{' '}
+                    <span className="tabular-nums">
                       ({accountSnapshots.length})
                     </span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSnapshot((v) => !v)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
-                  >
-                    <Plus className="h-3 w-3" aria-hidden="true" />
-                    {t.accountModal.addSnapshot}
-                  </button>
-                </div>
-
-                {showAddSnapshot && (
-                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border-hairline bg-canvas/50 p-2.5">
-                    <input
-                      type="date"
-                      aria-label={t.accountModal.newSnapDateAria}
-                      value={newSnapDate}
-                      onChange={(e) => setNewSnapDate(e.target.value)}
-                      className="rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
-                    />
-                    <div className="flex flex-1 min-w-[140px] items-center rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 focus-within:border-ink-slate">
-                      <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
-                        {currencySymbol}
+                  </summary>
+                  <div className="flex items-center justify-between gap-2 pb-3">
+                    <h3 className="text-[13px] font-semibold text-ink-primary">
+                      {t.accountModal.snapshotHistory}{' '}
+                      <span className="font-normal text-ink-muted tabular-nums">
+                        ({accountSnapshots.length})
                       </span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={t.accountModal.newSnapBalanceAria}
-                        value={newSnapBalance}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) =>
-                          setNewSnapBalance(formatLiveAmountString(e.target.value, lang))
-                        }
-                        placeholder="0"
-                        className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
-                      />
-                    </div>
+                    </h3>
                     <button
                       type="button"
-                      onClick={() => void handleAddSnapshot()}
-                      className="cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                      onClick={() => setShowAddSnapshot((v) => !v)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                     >
-                      {t.common.save}
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      {t.accountModal.addSnapshot}
                     </button>
                   </div>
-                )}
 
-                {accountSnapshots.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border-hairline p-4 text-center text-[12px] text-ink-muted">
-                    {t.accountModal.noSnapshotsYet}
-                  </p>
-                ) : (
-                  <ul className="max-h-[210px] divide-y divide-border-hairline overflow-y-auto rounded-xl border border-border-hairline">
-                    {accountSnapshots.map((snap) => {
-                      const isEditingSnap = editingSnapId === snap.id;
-                      if (isEditingSnap) {
+                  {showAddSnapshot && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border-hairline bg-canvas/50 p-2.5">
+                      <input
+                        type="date"
+                        aria-label={t.accountModal.newSnapDateAria}
+                        value={newSnapDate}
+                        onChange={(e) => setNewSnapDate(e.target.value)}
+                        className="rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                      />
+                      <div className="flex flex-1 min-w-[140px] items-center rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 focus-within:border-ink-slate">
+                        <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
+                          {currencySymbol}
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={t.accountModal.newSnapBalanceAria}
+                          value={newSnapBalance}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) =>
+                            setNewSnapBalance(
+                              formatLiveAmountString(e.target.value, lang),
+                            )
+                          }
+                          placeholder="0"
+                          className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleAddSnapshot()}
+                        className="cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                      >
+                        {t.common.save}
+                      </button>
+                    </div>
+                  )}
+
+                  {accountSnapshots.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border-hairline p-4 text-center text-[12px] text-ink-muted">
+                      {t.accountModal.noSnapshotsYet}
+                    </p>
+                  ) : (
+                    <ul className="max-h-[210px] divide-y divide-border-hairline overflow-y-auto rounded-xl border border-border-hairline">
+                      {accountSnapshots.map((snap) => {
+                        const isEditingSnap = editingSnapId === snap.id;
+                        if (isEditingSnap) {
+                          return (
+                            <li
+                              key={snap.id}
+                              className="flex flex-wrap items-center gap-2 bg-canvas/40 px-3 py-2"
+                            >
+                              <input
+                                type="date"
+                                aria-label={t.accountModal.editSnapDateAria}
+                                value={editSnapDate}
+                                onChange={(e) =>
+                                  setEditSnapDate(e.target.value)
+                                }
+                                className="rounded-lg border border-border-hairline bg-elevated px-2 py-1 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                              />
+                              <div className="flex flex-1 min-w-[130px] items-center rounded-lg border border-border-hairline bg-elevated px-2 py-1 focus-within:border-ink-slate">
+                                <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
+                                  {currencySymbol}
+                                </span>
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  aria-label={
+                                    t.accountModal.editSnapBalanceAria
+                                  }
+                                  value={editSnapBalance}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) =>
+                                    setEditSnapBalance(
+                                      formatLiveAmountString(
+                                        e.target.value,
+                                        lang,
+                                      ),
+                                    )
+                                  }
+                                  className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleSaveSnapshotEdit(snap.id)
+                                  }
+                                  className="cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                                >
+                                  {t.common.save}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSnapId(null)}
+                                  className="cursor-pointer rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary"
+                                >
+                                  {t.common.cancel}
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        }
+
                         return (
                           <li
                             key={snap.id}
-                            className="flex flex-wrap items-center gap-2 bg-canvas/40 px-3 py-2"
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[12px]"
                           >
-                            <input
-                              type="date"
-                              aria-label={t.accountModal.editSnapDateAria}
-                              value={editSnapDate}
-                              onChange={(e) => setEditSnapDate(e.target.value)}
-                              className="rounded-lg border border-border-hairline bg-elevated px-2 py-1 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
-                            />
-                            <div className="flex flex-1 min-w-[130px] items-center rounded-lg border border-border-hairline bg-elevated px-2 py-1 focus-within:border-ink-slate">
-                              <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
-                                {currencySymbol}
+                            <div className="flex items-center gap-3">
+                              <span className="text-ink-muted tabular-nums">
+                                {formatShortDate(snap.date, lang)}
                               </span>
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                aria-label={t.accountModal.editSnapBalanceAria}
-                                value={editSnapBalance}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) =>
-                                  setEditSnapBalance(
-                                    formatLiveAmountString(e.target.value, lang),
-                                  )
-                                }
-                                className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
-                              />
+                              <span className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                                {formatCurrency(snap.balance, currency, lang)}
+                              </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => void handleSaveSnapshotEdit(snap.id)}
-                                className="cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90"
+                                onClick={() => startEditSnapshot(snap)}
+                                aria-label={t.accountModal.editSnapshotAria(
+                                  formatShortDate(snap.date, lang),
+                                )}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                               >
-                                {t.common.save}
+                                <Pencil
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                                {t.common.edit}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingSnapId(null)}
-                                className="cursor-pointer rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary"
-                              >
-                                {t.common.cancel}
-                              </button>
+                              <ConfirmDeleteButton
+                                compact
+                                label={t.accountModal.deleteSnapshotAria(
+                                  formatShortDate(snap.date, lang),
+                                )}
+                                confirmLabel={t.common.confirm}
+                                onConfirm={() => handleDeleteSnapshot(snap.id)}
+                              />
                             </div>
                           </li>
                         );
-                      }
-
-                      return (
-                        <li
-                          key={snap.id}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[12px]"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="text-ink-muted tabular-nums">
-                              {formatShortDate(snap.date, lang)}
-                            </span>
-                            <span className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
-                              {formatCurrency(snap.balance, currency, lang)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => startEditSnapshot(snap)}
-                              aria-label={t.accountModal.editSnapshotAria(
-                                formatShortDate(snap.date, lang),
-                              )}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
-                            >
-                              <Pencil className="h-3 w-3" aria-hidden="true" />
-                              {t.common.edit}
-                            </button>
-                            <ConfirmDeleteButton
-                              compact
-                              label={t.accountModal.deleteSnapshotAria(
-                                formatShortDate(snap.date, lang),
-                              )}
-                              confirmLabel={t.common.confirm}
-                              onConfirm={() => handleDeleteSnapshot(snap.id)}
-                            />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-
+                      })}
+                    </ul>
+                  )}
+                </details>
                 {/* Danger Zone */}
                 <div className="mt-5 border-t border-border-hairline pt-4">
                   <ConfirmDeleteButton
                     label={t.accountModal.deleteAccount}
                     confirmLabel={t.common.confirmDelete}
-                    warning={t.accountModal.deleteWarning(accountSnapshots.length)}
+                    warning={t.accountModal.deleteWarning(
+                      accountSnapshots.length,
+                    )}
                     onConfirm={handleDeleteAccount}
                   />
                 </div>

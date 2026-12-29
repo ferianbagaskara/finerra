@@ -1,5 +1,5 @@
 import React from 'react';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { useFinerraView } from '../store/useFinerraView';
 
 interface PrivacyValueProps {
   children: React.ReactNode;
@@ -10,7 +10,7 @@ export const PrivacyValue: React.FC<PrivacyValueProps> = ({
   children,
   className = '',
 }) => {
-  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
+  const privacyBlur = useFinerraView((s) => s.privacyBlur);
 
   if (privacyBlur) {
     return (

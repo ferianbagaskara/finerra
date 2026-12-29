@@ -8,7 +8,8 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { useFinerraStore, type FinerraTab } from '../store/useFinerraStore';
+import type { FinerraTab } from '../store/useFinerraStore';
+import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
 import { ConflictBanner } from './ConflictBanner';
 import { DataExportsModal } from './DataExportsModal';
@@ -33,6 +34,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 interface AppShellProps {
   children: React.ReactNode;
+  demo?: { onExit: () => void };
   onOpenBulkUpdate: () => void;
   onOpenAddPurchase: () => void;
   dataExportsOpen?: boolean;
@@ -41,24 +43,29 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({
   children,
+  demo,
   onOpenBulkUpdate,
   onOpenAddPurchase,
   dataExportsOpen,
   onDataExportsOpenChange,
 }) => {
   const { t } = useI18n();
-  const activeTab = useFinerraStore((s) => s.activeTab);
-  const setActiveTab = useFinerraStore((s) => s.setActiveTab);
-  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
-  const togglePrivacyBlur = useFinerraStore((s) => s.togglePrivacyBlur);
+  const activeTab = useFinerraView((s) => s.activeTab);
+  const setActiveTab = useFinerraView((s) => s.setActiveTab);
+  const privacyBlur = useFinerraView((s) => s.privacyBlur);
+  const togglePrivacyBlur = useFinerraView((s) => s.togglePrivacyBlur);
 
   const [internalFileMenuOpen, setInternalFileMenuOpen] = useState(false);
-  const [activePopover, setActivePopover] = useState<'file' | 'settings' | null>(null);
+  const [activePopover, setActivePopover] = useState<
+    'file' | 'settings' | null
+  >(null);
   const fileMenuOpen = dataExportsOpen ?? internalFileMenuOpen;
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
 
   const isSelfDebtTab = activeTab === 'self_debt';
-  const primaryCtaLabel = isSelfDebtTab ? t.shell.addPurchase : t.shell.updateBalances;
+  const primaryCtaLabel = isSelfDebtTab
+    ? t.shell.addPurchase
+    : t.shell.updateBalances;
   const handlePrimaryCta = isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
 
   return (
@@ -67,7 +74,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-2 px-4 py-4 max-[360px]:gap-1 min-[960px]:grid min-[960px]:min-h-[82px] min-[960px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] min-[960px]:items-center min-[960px]:gap-3 min-[960px]:px-6">
           {/* Left: Brand Lockup */}
           <div className="flex min-w-0 items-center">
-            <FinerraLogo markSize={24} hideWordmarkOnTiny className="shrink-0" />
+            <FinerraLogo
+              markSize={24}
+              hideWordmarkOnTiny
+              className="shrink-0"
+            />
           </div>
 
           {/* Center: Desktop Floating Pill Nav Dock */}
@@ -97,18 +108,26 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Right: File Status Pill · Privacy Toggle · Settings Gear · Primary CTA */}
           <div className="flex shrink-0 items-center justify-end gap-1.5 max-[360px]:gap-1 md:gap-2">
-            <FileStatusPill
-              open={activePopover === 'file'}
-              onOpenChange={(next) => setActivePopover(next ? 'file' : null)}
-              onOpenDataExports={() => setFileMenuOpen(true)}
-            />
+            {!demo && (
+              <FileStatusPill
+                open={activePopover === 'file'}
+                onOpenChange={(next) => setActivePopover(next ? 'file' : null)}
+                onOpenDataExports={() => setFileMenuOpen(true)}
+              />
+            )}
 
             <button
               type="button"
               onClick={togglePrivacyBlur}
               aria-pressed={privacyBlur}
-              aria-label={privacyBlur ? t.shell.showBalances : t.shell.hideBalances}
-              title={privacyBlur ? t.shell.showBalancesTitle : t.shell.hideBalancesTitle}
+              aria-label={
+                privacyBlur ? t.shell.showBalances : t.shell.hideBalances
+              }
+              title={
+                privacyBlur
+                  ? t.shell.showBalancesTitle
+                  : t.shell.hideBalancesTitle
+              }
               className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
               {privacyBlur ? (
@@ -119,28 +138,59 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
 
             <SettingsPopover
-              showCurrency
+              showCurrency={!demo}
               open={activePopover === 'settings'}
-              onOpenChange={(next) => setActivePopover(next ? 'settings' : null)}
+              onOpenChange={(next) =>
+                setActivePopover(next ? 'settings' : null)
+              }
             />
 
-            <button
-              type="button"
-              onClick={handlePrimaryCta}
-              aria-label={primaryCtaLabel}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:h-10 min-[960px]:w-auto min-[960px]:px-4"
-            >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden min-[960px]:inline">{primaryCtaLabel}</span>
-            </button>
+            {!demo && (
+              <button
+                type="button"
+                onClick={handlePrimaryCta}
+                aria-label={primaryCtaLabel}
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:h-10 min-[960px]:w-auto min-[960px]:px-4"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[960px]:inline">
+                  {primaryCtaLabel}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pt-2 pb-[calc(6.75rem+env(safe-area-inset-bottom))] min-[960px]:px-6 min-[960px]:pb-12">
-        <ConflictBanner />
-        <DiskWriteErrorBanner />
-        <FocusRefreshBanner />
+        {demo ? (
+          <section
+            aria-label={t.comfort.demoTitle}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-hairline bg-surface p-4"
+          >
+            <div className="min-w-0 flex-1">
+              <h2 tabIndex={-1} autoFocus className="text-[14px] font-semibold">
+                {t.comfort.demoTitle}
+              </h2>
+              <p className="mt-1 text-[12px] text-ink-muted">
+                {t.comfort.demoDescription}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={demo.onExit}
+              className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline px-4 text-[13px] font-semibold"
+            >
+              {t.comfort.exitDemo}
+            </button>
+          </section>
+        ) : (
+          <>
+            <ConflictBanner />
+            <DiskWriteErrorBanner />
+            <FocusRefreshBanner />
+          </>
+        )}
         {children}
       </main>
 
@@ -159,7 +209,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex min-h-[50px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold transition-colors ${
+                className={`flex min-h-[50px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[12px] font-semibold transition-colors ${
                   active
                     ? 'bg-pill-active text-pill-active-ink'
                     : 'text-ink-muted-subtle hover:bg-subtle hover:text-ink-primary'
@@ -173,7 +223,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </nav>
 
-      <DataExportsModal open={fileMenuOpen} onOpenChange={setFileMenuOpen} />
+      {!demo && (
+        <DataExportsModal open={fileMenuOpen} onOpenChange={setFileMenuOpen} />
+      )}
     </div>
   );
 };

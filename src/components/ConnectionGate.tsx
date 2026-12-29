@@ -22,13 +22,19 @@ import {
   extractDroppedJsonInput,
   formatFinerraFileError,
 } from '../storage/fileSystem';
+import { isDemoCopyUnsafe } from '../store/demo';
+import { isPersistentKvAvailable } from '../storage/kv';
 import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { FinerraLogo, LogoMark } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 
-export const ConnectionGate: React.FC = () => {
+export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
+  onTryDemo,
+}) => {
   const { lang, t } = useI18n();
+  const isSaving = useFinerraStore((s) => s.isSaving);
+  const pendingReplacement = useFinerraStore((s) => s.pendingReplacement);
   const storageMode = useFinerraStore((s) => s.storageMode);
   const isSwitchingDocument = useFinerraStore((s) => s.isSwitchingDocument);
   const recentFile = useFinerraStore((s) => s.recentFile);
@@ -36,13 +42,26 @@ export const ConnectionGate: React.FC = () => {
   const fileHandle = useFinerraStore((s) => s.fileHandle);
   const fileConnectionStatus = useFinerraStore((s) => s.fileConnectionStatus);
   const isDirty = useFinerraStore((s) => s.isDirty);
+  const hasUnpersistedEdits = useFinerraStore((s) => s.hasUnpersistedEdits);
+  const isVolatile = hasUnpersistedEdits || !isPersistentKvAvailable();
+  const unsafeDemoCopy = isDemoCopyUnsafe(
+    isDirty,
+    hasUnpersistedEdits,
+    isPersistentKvAvailable(),
+  );
   const diskWriteError = useFinerraStore((s) => s.diskWriteError);
   const bootNotice = useFinerraStore((s) => s.bootNotice);
   const dismissBootNotice = useFinerraStore((s) => s.dismissBootNotice);
-  const preservedIncompatibleData = useFinerraStore((s) => s.preservedIncompatibleData);
+  const preservedIncompatibleData = useFinerraStore(
+    (s) => s.preservedIncompatibleData,
+  );
   const legacyRecoverableCopy = useFinerraStore((s) => s.legacyRecoverableCopy);
-  const importLegacyWorkingCopy = useFinerraStore((s) => s.importLegacyWorkingCopy);
-  const exportLegacyWorkingCopy = useFinerraStore((s) => s.exportLegacyWorkingCopy);
+  const importLegacyWorkingCopy = useFinerraStore(
+    (s) => s.importLegacyWorkingCopy,
+  );
+  const exportLegacyWorkingCopy = useFinerraStore(
+    (s) => s.exportLegacyWorkingCopy,
+  );
   const exportPreservedIncompatibleData = useFinerraStore(
     (s) => s.exportPreservedIncompatibleData,
   );
@@ -50,7 +69,9 @@ export const ConnectionGate: React.FC = () => {
     (s) => s.discardPreservedIncompatibleData,
   );
 
-  const continueWithRecentFile = useFinerraStore((s) => s.continueWithRecentFile);
+  const continueWithRecentFile = useFinerraStore(
+    (s) => s.continueWithRecentFile,
+  );
   const resumeCurrentDocument = useFinerraStore((s) => s.resumeCurrentDocument);
   const retryDiskSave = useFinerraStore((s) => s.retryDiskSave);
   const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
@@ -64,9 +85,12 @@ export const ConnectionGate: React.FC = () => {
   const dragDepthRef = useRef(0);
 
   const [isDragOver, setIsDragOver] = useState(false);
-  const [busyAction, setBusyAction] = useState<'recent' | 'open' | 'create' | 'retry' | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    'recent' | 'open' | 'create' | 'retry' | null
+  >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [newFileCurrency, setNewFileCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  const [newFileCurrency, setNewFileCurrency] =
+    useState<CurrencyCode>(DEFAULT_CURRENCY);
 
   useEffect(() => {
     if (isSwitchingDocument) {
@@ -91,11 +115,14 @@ export const ConnectionGate: React.FC = () => {
     : storageLabel;
 
   const currentFileStatusLine = (() => {
-    if (diskWriteError) return t.filePill.saveErrorSubtitle;
-    if (fileConnectionStatus === 'connected' && !isDirty) return t.filePill.savedToDiskSubtitle;
-    if (fileConnectionStatus === 'needs_permission') return t.filePill.permissionNeededSubtitle;
-    if (isDirty) return t.filePill.unsavedSubtitle;
-    return t.filePill.localDraftSubtitle;
+    if (diskWriteError) return isVolatile ? t.comfort.temporaryCopyHelp : t.filePill.saveErrorSubtitle;
+    if (fileConnectionStatus === 'connected' && !isDirty && !hasUnpersistedEdits)
+      return t.filePill.savedToDiskSubtitle;
+    if (fileConnectionStatus === 'needs_permission')
+      return t.filePill.permissionNeededSubtitle;
+    if (isVolatile) return t.comfort.temporaryCopyHelp;
+    if (fileConnectionStatus === 'connected' && isDirty) return t.comfort.linkedFilePending;
+    return t.comfort.browserSavedHelp;
   })();
 
   const handleContinueRecent = async () => {
@@ -143,7 +170,9 @@ export const ConnectionGate: React.FC = () => {
     fileInputRef.current?.click();
   };
 
-  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileInputChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -263,7 +292,9 @@ export const ConnectionGate: React.FC = () => {
           onDragLeave={handleDragLeave}
           onDrop={(e) => void handleDrop(e)}
           className={`w-full max-w-[560px] rounded-2xl border bg-surface p-5 transition-colors min-[960px]:rounded-3xl min-[960px]:p-8 ${
-            isDragOver ? 'border-dashed border-ink-slate bg-elevated' : 'border-border-hairline'
+            isDragOver
+              ? 'border-dashed border-ink-slate bg-elevated'
+              : 'border-border-hairline'
           }`}
         >
           <input
@@ -291,7 +322,9 @@ export const ConnectionGate: React.FC = () => {
               ) : (
                 <>
                   {t.gate.subtitleBefore}
-                  <span className="font-medium text-ink-primary">finance-data.json</span>
+                  <span className="font-medium text-ink-primary">
+                    finance-data.json
+                  </span>
                   {t.gate.subtitleAfter}
                 </>
               )}
@@ -376,7 +409,9 @@ export const ConnectionGate: React.FC = () => {
                       setErrorMessage(null);
                       setBusyAction('recent');
                       void importLegacyWorkingCopy()
-                        .catch((err) => setErrorMessage(formatFinerraFileError(err, lang)))
+                        .catch((err) =>
+                          setErrorMessage(formatFinerraFileError(err, lang)),
+                        )
                         .finally(() => setBusyAction(null));
                     }}
                     className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-elevated disabled:opacity-60 min-[960px]:min-h-[40px]"
@@ -427,7 +462,9 @@ export const ConnectionGate: React.FC = () => {
           {/* Switch Mode: Current File Panel */}
           {isSwitchingDocument && (
             <div className="mt-5">
-              <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.currentFile}</p>
+              <p className="mb-2 text-[12px] font-medium text-ink-muted">
+                {t.gate.currentFile}
+              </p>
               <div className="rounded-2xl border border-border-hairline bg-subtle/60 p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
@@ -437,7 +474,9 @@ export const ConnectionGate: React.FC = () => {
                     <p className="truncate text-[14px] font-semibold text-ink-primary">
                       {fileName}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-ink-muted">{currentFileStatusLine}</p>
+                    <p className="mt-0.5 text-[12px] text-ink-muted">
+                      {currentFileStatusLine}
+                    </p>
                   </div>
                 </div>
                 <div className="mt-3.5 flex flex-col gap-2">
@@ -456,7 +495,10 @@ export const ConnectionGate: React.FC = () => {
                     onClick={handleDownloadBackup}
                     className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
                   >
-                    <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                    <Download
+                      className="h-4 w-4 text-ink-muted"
+                      aria-hidden="true"
+                    />
                     <span>{t.filePill.downloadBackupJson}</span>
                   </button>
                   {diskWriteError && fileHandle && (
@@ -466,7 +508,10 @@ export const ConnectionGate: React.FC = () => {
                       onClick={() => void handleRetryDiskSave()}
                       className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
                     >
-                      <RefreshCw className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      <RefreshCw
+                        className="h-4 w-4 text-ink-muted"
+                        aria-hidden="true"
+                      />
                       <span>{t.filePill.retryDiskSave}</span>
                     </button>
                   )}
@@ -478,7 +523,9 @@ export const ConnectionGate: React.FC = () => {
           {/* Welcome Mode: Recent / Reconnect Panel */}
           {hasRecent && recentFile && (
             <div className="mt-5">
-              <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.recent}</p>
+              <p className="mb-2 text-[12px] font-medium text-ink-muted">
+                {t.gate.recent}
+              </p>
               <div className="rounded-2xl border border-border-hairline bg-subtle/60 p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
@@ -501,7 +548,9 @@ export const ConnectionGate: React.FC = () => {
                     className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-[40px]"
                   >
                     <span>
-                      {busyAction === 'recent' ? t.gate.opening : t.gate.continueWithFile}
+                      {busyAction === 'recent'
+                        ? t.gate.opening
+                        : t.gate.continueWithFile}
                     </span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -512,7 +561,10 @@ export const ConnectionGate: React.FC = () => {
                       onClick={handleDownloadBackup}
                       className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
                     >
-                      <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      <Download
+                        className="h-4 w-4 text-ink-muted"
+                        aria-hidden="true"
+                      />
                       <span>{t.filePill.downloadBackupJson}</span>
                     </button>
                   )}
@@ -526,7 +578,9 @@ export const ConnectionGate: React.FC = () => {
             {(isSwitchingDocument || hasRecent) && (
               <div className="mb-1 flex items-center gap-3" aria-hidden="true">
                 <div className="h-px flex-1 bg-border-hairline" />
-                <span className="text-[12px] text-ink-muted">{t.common.or}</span>
+                <span className="text-[12px] text-ink-muted">
+                  {t.common.or}
+                </span>
                 <div className="h-px flex-1 bg-border-hairline" />
               </div>
             )}
@@ -545,7 +599,9 @@ export const ConnectionGate: React.FC = () => {
                 className={`h-4 w-4 shrink-0 ${openIsPrimary ? '' : 'text-ink-muted'}`}
                 aria-hidden="true"
               />
-              <span>{busyAction === 'open' ? t.gate.opening : t.gate.openExisting}</span>
+              <span>
+                {busyAction === 'open' ? t.gate.opening : t.gate.openExisting}
+              </span>
             </button>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -555,8 +611,13 @@ export const ConnectionGate: React.FC = () => {
                 onClick={() => void handleCreateNew()}
                 className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
               >
-                <FilePlus className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                <span>{busyAction === 'create' ? t.gate.creating : t.gate.createNew}</span>
+                <FilePlus
+                  className="h-4 w-4 shrink-0 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <span>
+                  {busyAction === 'create' ? t.gate.creating : t.gate.createNew}
+                </span>
               </button>
               <div className="flex items-center justify-between gap-2 sm:justify-start">
                 <label
@@ -569,7 +630,9 @@ export const ConnectionGate: React.FC = () => {
                   id="gate-currency"
                   aria-label={t.gate.currencyLabel}
                   value={newFileCurrency}
-                  onChange={(e) => setNewFileCurrency(e.target.value as CurrencyCode)}
+                  onChange={(e) =>
+                    setNewFileCurrency(e.target.value as CurrencyCode)
+                  }
                   disabled={isBusy}
                   className="min-h-[44px] cursor-pointer rounded-xl border border-border-hairline bg-elevated px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pill-active disabled:opacity-60 min-[960px]:min-h-[40px]"
                 >
@@ -598,9 +661,36 @@ export const ConnectionGate: React.FC = () => {
           <div className="mt-6 flex flex-col items-center gap-2 border-t border-border-hairline pt-4 text-center text-[12px] text-ink-muted">
             <p>{t.gate.dropHint}</p>
             <div className="flex items-center justify-center gap-2">
-              <Lock className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+              <Lock
+                className="h-3.5 w-3.5 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
               <span>{t.gate.privacyGuarantee}</span>
             </div>
+            <button
+              type="button"
+              disabled={
+                unsafeDemoCopy ||
+                busyAction !== null ||
+                isSaving ||
+                pendingReplacement !== null
+              }
+              aria-describedby={unsafeDemoCopy ? 'demo-backup-hint' : undefined}
+              onClick={() => {
+                if (!onTryDemo())
+                  setErrorMessage(
+                    unsafeDemoCopy
+                      ? t.comfort.demoNeedsBackup
+                      : t.comfort.demoUnavailable,
+                  );
+              }}
+              className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline px-4 text-[13px] font-semibold text-ink-primary disabled:opacity-50"
+            >
+              {t.comfort.tryDemo}
+            </button>
+            {unsafeDemoCopy && (
+              <p id="demo-backup-hint">{t.comfort.demoNeedsBackup}</p>
+            )}
             <p>
               {t.gate.newToFinerra}{' '}
               <button

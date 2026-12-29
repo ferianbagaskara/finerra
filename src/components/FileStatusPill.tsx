@@ -8,6 +8,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useFinerraStore } from '../store/useFinerraStore';
+import { deriveFileSaveStatus } from '../lib/fileStatus';
+import { isPersistentKvAvailable } from '../storage/kv';
 import { useI18n } from '../store/useLanguageStore';
 
 interface FileStatusPillProps {
@@ -26,6 +28,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const fileHandle = useFinerraStore((s) => s.fileHandle);
   const fileName = useFinerraStore((s) => s.fileName);
   const isDirty = useFinerraStore((s) => s.isDirty);
+  const hasUnpersistedEdits = useFinerraStore((s) => s.hasUnpersistedEdits);
   const isSaving = useFinerraStore((s) => s.isSaving);
   const diskWriteError = useFinerraStore((s) => s.diskWriteError);
   const conflict = useFinerraStore((s) => s.conflict);
@@ -47,10 +50,12 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  const isVolatile = hasUnpersistedEdits || !isPersistentKvAvailable();
   const isConnected = fileConnectionStatus === 'connected';
   const needsPermission = fileConnectionStatus === 'needs_permission';
   const hasError = diskWriteError !== null || conflict !== null;
-  const hasUnsavedFallback = !isConnected && isDirty && !hasError && !needsPermission;
+  const hasUnsavedFallback =
+    !isConnected && isDirty && !hasError && !needsPermission;
 
   useEffect(() => {
     if (!open) return;
@@ -80,27 +85,45 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
     };
   }, [open]);
 
-  const statusLabel = (() => {
-    if (isSaving) return t.filePill.saving;
-    if (hasError) return t.filePill.saveError;
-    if (needsPermission) return t.filePill.reconnect;
-    if (hasUnsavedFallback) return t.filePill.unsavedChanges;
-    if (isConnected) return t.filePill.savedToDisk;
-    return t.filePill.localDraft;
-  })();
+  const status = deriveFileSaveStatus(
+    {
+      isSaving,
+      diskWriteError,
+      conflict,
+      fileConnectionStatus,
+      isDirty,
+      hasUnpersistedEdits,
+    },
+    isPersistentKvAvailable(),
+  );
+  const statusLabel = {
+    saving: t.filePill.saving,
+    error: t.filePill.saveError,
+    reconnect: t.filePill.reconnect,
+    disk: t.filePill.savedToDisk,
+    temporary: t.comfort.temporaryCopy,
+    browser: t.comfort.browserSaved,
+  }[status];
 
   const statusSubtitle = (() => {
-    if (diskWriteError) return t.filePill.saveErrorSubtitle;
+    if (diskWriteError)
+      return isVolatile
+        ? t.comfort.temporaryCopyHelp
+        : t.filePill.saveErrorSubtitle;
     if (conflict) return t.banners.conflictTitle(fileName);
     if (needsPermission) return t.filePill.permissionNeededSubtitle;
-    if (hasUnsavedFallback) return t.filePill.unsavedSubtitle;
-    if (isConnected) return t.filePill.savedToDiskSubtitle;
-    return t.filePill.localDraftSubtitle;
+    if (isConnected && !isDirty && !hasUnpersistedEdits)
+      return t.filePill.savedToDiskSubtitle;
+    if (isVolatile) return t.comfort.temporaryCopyHelp;
+    if (hasUnsavedFallback) return t.comfort.browserSavedHelp;
+    if (isConnected && isDirty) return t.comfort.linkedFilePending;
+    return t.comfort.browserSavedHelp;
   })();
 
   const dotClass = (() => {
     if (hasError) return 'bg-delta-down';
-    if (isSaving || needsPermission || hasUnsavedFallback) return 'bg-[#F59E0B]';
+    if (isSaving || needsPermission || isDirty || status === 'temporary')
+      return 'bg-[#F59E0B]';
     if (isConnected) return 'bg-delta-up';
     return 'bg-tier-full-line';
   })();
@@ -197,24 +220,34 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
                   className="h-4 w-4 shrink-0 text-ink-muted"
                   aria-hidden="true"
                 />
-                <span className="truncate">{t.dataExports.reconnectFile(fileName)}</span>
+                <span className="truncate">
+                  {t.dataExports.reconnectFile(fileName)}
+                </span>
               </button>
             )}
 
-            {diskWriteError && fileHandle && !needsPermission && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleRetryDiskSave}
-                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
-              >
-                <RefreshCw
-                  className="h-4 w-4 shrink-0 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <span>{t.filePill.retryDiskSave}</span>
-              </button>
-            )}
+            {(diskWriteError || (isConnected && isDirty)) &&
+              fileHandle &&
+              !needsPermission &&
+              !conflict &&
+              !isSaving && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleRetryDiskSave}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+                >
+                  <RefreshCw
+                    className="h-4 w-4 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {diskWriteError
+                      ? t.filePill.retryDiskSave
+                      : t.comfort.saveToFile}
+                  </span>
+                </button>
+              )}
 
             <button
               type="button"

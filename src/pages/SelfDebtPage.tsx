@@ -17,10 +17,11 @@ import {
   formatRemainingMonthsLabel,
   formatShortDate,
 } from '../lib/format';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
 
 interface SelfDebtPageProps {
+  onReopenPurchase?: (id: string, name: string) => void;
   onOpenAddPurchase?: () => void;
   onEditPurchase?: (item: SelfDebtItem) => void;
 }
@@ -28,12 +29,11 @@ interface SelfDebtPageProps {
 export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
   onOpenAddPurchase,
   onEditPurchase,
+  onReopenPurchase,
 }) => {
   const { lang, t } = useI18n();
-  const selfDebtItems = useFinerraStore((s) => s.data.selfDebtItems);
-  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const reopenSelfDebt = useFinerraStore((s) => s.reopenSelfDebt);
-  const pushToast = useFinerraStore((s) => s.pushToast);
+  const selfDebtItems = useFinerraView((s) => s.data.selfDebtItems);
+  const currency = useFinerraView((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
 
   const [filter, setFilter] = useState<SelfDebtStatus>('active');
   const [sort, setSort] = useState<SortState<SelfDebtSortKey> | null>(null);
@@ -98,14 +98,6 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
     };
   }, [effectiveFilter, filteredViews, totals]);
 
-  const handleReopen = async (itemId: string, name: string) => {
-    try {
-      await reopenSelfDebt(itemId);
-      pushToast(t.selfDebt.reopenedToast(name), 'success');
-    } catch {
-      pushToast(t.selfDebt.reopenFailedToast(name), 'error');
-    }
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +107,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
           <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.selfDebt.title}
           </h1>
-          <p className="text-[12px] text-ink-muted">{t.selfDebt.subtitle}</p>
+          <p className="text-[12px] text-ink-muted">{t.comfort.debtExplanation}</p>
         </div>
 
         {/* 4 Full-Amount KPI Cards */}
@@ -457,14 +449,14 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                                     formatShortDate(view.item.closedEarlyDate ?? null, lang),
                                   )}
                                 </span>
-                                <button
+                                {onReopenPurchase && <button
                                   type="button"
-                                  onClick={() => handleReopen(view.item.id, view.item.name)}
+                                  onClick={() => onReopenPurchase?.(view.item.id, view.item.name)}
                                   className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-subtle"
                                 >
                                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                                   {t.selfDebt.reopenAsActive}
-                                </button>
+                                </button>}
                               </div>
                               {view.realizedDailyCostRounded !== null && (
                                 <span className="text-[11px] text-ink-muted tabular-nums">
@@ -696,14 +688,14 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                             t.selfDebt.closedEarly
                           )}
                         </span>
-                        <button
+                        {onReopenPurchase && <button
                           type="button"
-                          onClick={() => handleReopen(view.item.id, view.item.name)}
+                          onClick={() => onReopenPurchase?.(view.item.id, view.item.name)}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                         >
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
                           {t.selfDebt.reopenAsActive}
-                        </button>
+                        </button>}
                       </div>
                     )}
                   </article>
