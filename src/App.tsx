@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { ConnectionGate } from './components/ConnectionGate';
+import { ConnectionGate, WelcomeLoading } from './components/ConnectionGate';
 import { ReplaceDocumentDialog } from './components/ReplaceDocumentDialog';
 import { ToastContainer } from './components/ToastContainer';
 import type { Account, LiquidityTier, SelfDebtItem } from './engine/types';
@@ -216,7 +216,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
   });
 
   if (!isHydrated) {
-    return <div className="min-h-screen bg-canvas" aria-busy="true" />;
+    return <WelcomeLoading />;
   }
 
   if (!isDocumentOpen) {

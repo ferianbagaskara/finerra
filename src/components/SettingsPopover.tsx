@@ -11,6 +11,7 @@ import { useThemeStore } from '../store/useThemeStore';
 
 interface SettingsPopoverProps {
   showCurrency?: boolean;
+  welcome?: boolean;
   className?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -18,6 +19,7 @@ interface SettingsPopoverProps {
 
 export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   showCurrency = false,
+  welcome = false,
   className = '',
   open: controlledOpen,
   onOpenChange,
@@ -63,8 +65,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     };
   }, [open]);
 
+  const heightClass = welcome ? 'erra-welcome-settings-control' : 'min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop';
   return (
-    <div ref={containerRef} className="relative shrink-0">
+    <div ref={containerRef} className={`relative shrink-0 ${welcome ? 'erra-welcome-settings' : ''}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -73,7 +76,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         title={t.settings.title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop ${className}`}
+        className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary ${welcome ? 'erra-welcome-settings-trigger' : 'h-erra-control-touch w-erra-control-touch min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop'} ${className}`}
       >
         <Settings className="size-erra-icon" aria-hidden="true" />
       </button>
@@ -82,7 +85,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <div
           role="dialog"
           aria-label={t.settings.title}
-          className="fixed right-4 top-[4.75rem] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border-hairline bg-elevated p-4 min-[960px]:absolute min-[960px]:top-full min-[960px]:right-0 min-[960px]:mt-2"
+          className={`z-50 rounded-2xl border border-border-hairline bg-elevated p-4 ${welcome ? 'erra-welcome-settings-panel' : 'fixed right-4 top-[4.75rem] w-[min(18rem,calc(100vw-2rem))] min-[960px]:absolute min-[960px]:top-full min-[960px]:right-0 min-[960px]:mt-2'}`}
         >
           <h2 className="text-[14px] font-semibold text-ink-primary">
             {t.settings.title}
@@ -103,7 +106,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={theme === 'light'}
                   onClick={() => setTheme('light')}
-                  className={`inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'light'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -116,7 +119,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={theme === 'dark'}
                   onClick={() => setTheme('dark')}
-                  className={`inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'dark'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -142,7 +145,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLanguage('en')}
-                  className={`min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`${heightClass} cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'en'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -154,7 +157,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={lang === 'id'}
                   onClick={() => setLanguage('id')}
-                  className={`min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`${heightClass} cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'id'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'

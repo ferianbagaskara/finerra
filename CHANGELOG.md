@@ -10,6 +10,7 @@ This log records user-visible and maintenance changes, following the structure o
 - Reproducible local performance diagnostics, release checklist and automated version/lockfile/changelog consistency check.
 
 ### Changed
+- Align welcome, file switching and loading to shared Erra geometry, responsive control sizes, left-aligned copy, demo and privacy sections. Keep Finerra-specific new-file currency choice, example data, recovery and reconnect actions.
 - Wealth history and current summary select the latest snapshot per account in one pass for each evaluation date, preserving exact selection, ordering, totals and history semantics.
 - Documented safe cross-device transfer, external synchronization limitations and the physical-device release checks.
 
