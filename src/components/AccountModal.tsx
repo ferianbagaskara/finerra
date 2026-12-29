@@ -265,7 +265,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.accountModal.closeAria}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -319,8 +319,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         }}
                         className={`flex min-h-erra-control-touch cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-medium transition-colors ${
                           selected
-                            ? 'border-pill-active bg-pill-active text-pill-active-ink'
-                            : 'border-border-hairline bg-surface text-ink-primary hover:bg-canvas'
+                            ? 'border-transparent bg-pill-active text-pill-active-ink'
+                            : 'border-control-border bg-surface text-ink-primary hover:bg-canvas'
                         }`}
                       >
                         <span
@@ -469,7 +469,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowAddSnapshot((v) => !v)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <Plus className="h-3 w-3" aria-hidden="true" />
                       {t.accountModal.addSnapshot}
@@ -573,7 +573,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setEditingSnapId(null)}
-                                  className="cursor-pointer rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary"
+                                  className="cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary"
                                 >
                                   {t.common.cancel}
                                 </button>
@@ -602,7 +602,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 aria-label={t.accountModal.editSnapshotAria(
                                   formatShortDate(snap.date, lang),
                                 )}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-control-border bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                               >
                                 <Pencil
                                   className="h-3 w-3"
@@ -642,7 +642,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
+            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
               {t.common.cancel}
             </Dialog.Close>
             <button

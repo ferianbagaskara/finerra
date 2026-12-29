@@ -367,26 +367,21 @@ try {
     .click();
   const save = page.getByRole('button', { name: 'Save balances', exact: true });
   assert(await save.isDisabled());
-  await page.locator('#bulk-input-cash').fill('250');
-  await page
-    .getByRole('checkbox', { name: 'Include Private cash', exact: true })
-    .uncheck();
+  assert.equal(await page.getByRole('dialog').getByRole('checkbox').count(), 0);
+  await page.locator('#bulk-input-cash').fill('200.00');
+  await page.getByText('0 balances changed', { exact: true }).waitFor();
   assert(await save.isDisabled());
-  await page.getByText('1 selected · 0 changed', { exact: true }).waitFor();
   await page.locator('#bulk-note-locked').fill('Review note');
+  assert(await save.isDisabled(), 'A note alone cannot create a balance snapshot');
+  await page.locator('#bulk-input-locked').fill('301');
   await save.click();
-  await page
-    .getByRole('heading', { name: 'Update balances', exact: true })
-    .waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: 'Update balances', exact: true }).waitFor({ state: 'hidden' });
   let data = await currentData(page);
   assert.equal(data.snapshots.filter((s) => s.accountId === 'cash').length, 2);
-  assert.equal(
-    data.snapshots.find(
-      (s) => s.accountId === 'locked' && s.date === '2026-12-29',
-    ).balance,
-    300,
-  );
-  mark('bulk-selection-gates-payload-count-projection-and-note-only-change');
+  const recorded = data.snapshots.find((s) => s.accountId === 'locked' && s.date === '2026-12-29');
+  assert.equal(recorded.balance, 301);
+  assert.equal(recorded.note, 'Review note');
+  mark('bulk-changes-only-payload-count-projection-and-note-requires-new-balance');
   await page
     .getByRole('button', { name: 'Update balances', exact: true })
     .click();

@@ -242,7 +242,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAddPurchase}
-                    className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                    className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     {t.selfDebt.addFirstPurchase}
@@ -452,7 +452,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                                 {onReopenPurchase && <button
                                   type="button"
                                   onClick={() => onReopenPurchase?.(view.item.id, view.item.name)}
-                                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-subtle"
+                                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-control-border bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-subtle"
                                 >
                                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                                   {t.selfDebt.reopenAsActive}
@@ -563,7 +563,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                           : null,
                       )
                     }
-                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-hairline bg-surface text-ink-primary transition-colors hover:bg-subtle"
+                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-control-border bg-surface text-ink-primary transition-colors hover:bg-subtle"
                   >
                     {sort.direction === 'asc' ? (
                       <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -691,7 +691,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                         {onReopenPurchase && <button
                           type="button"
                           onClick={() => onReopenPurchase?.(view.item.id, view.item.name)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                         >
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
                           {t.selfDebt.reopenAsActive}

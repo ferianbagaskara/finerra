@@ -403,6 +403,7 @@ export interface FinerraStoreState {
   bulkUpdateBalances: (
     entries: readonly BulkBalanceUpdateEntry[],
     date?: ISODate,
+    expectedData?: FinerraData,
   ) => Promise<Snapshot[]>;
   updateSnapshot: (
     snapshotId: string,
@@ -1944,12 +1945,16 @@ export function createFinerraStore(
         });
       },
 
-      bulkUpdateBalances: async (entries, date) => {
+      bulkUpdateBalances: async (entries, date, expectedData) => {
         if (entries.length === 0) {
           return [];
         }
         const targetDate = date ?? resolveToday();
         return commitMutation((current) => {
+          // Check inside the serialized mutation as well as at the form boundary.
+          if (expectedData !== undefined && current !== expectedData) {
+            throw new Error('Data changed before balance updates could be saved. Reopen the form.');
+          }
           const nextSnapshots = upsertSnapshotsBulk(
             current.snapshots,
             entries.map((entry) => ({

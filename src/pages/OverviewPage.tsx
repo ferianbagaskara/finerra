@@ -268,7 +268,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddAccount}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.overview.addFirstAccount}
@@ -277,7 +277,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenBulkUpdate}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.shell.updateBalances}
@@ -365,7 +365,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddAccount}
-                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.overview.addFirstAccount}
@@ -455,7 +455,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddPurchase}
-                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.overview.addFirstPurchase}

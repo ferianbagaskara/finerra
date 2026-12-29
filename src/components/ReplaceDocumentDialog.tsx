@@ -77,7 +77,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
             <Dialog.Close
               aria-label={t.replaceDialog.closeAria}
               disabled={busy}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary disabled:opacity-60 min-[960px]:h-10 min-[960px]:w-10"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary disabled:opacity-60 min-[960px]:h-10 min-[960px]:w-10"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -132,7 +132,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                 type="button"
                 disabled={busy}
                 onClick={handleDownloadBackup}
-                className="inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
+                className="inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-control-border bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
               >
                 {backupDownloaded ? (
                   <Check className="h-4 w-4 text-delta-up" aria-hidden="true" />
@@ -154,7 +154,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() => handleOpenChange(false)}
-              className="inline-flex min-h-erra-control-touch cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
+              className="inline-flex min-h-erra-control-touch cursor-pointer items-center justify-center rounded-full border border-control-border bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
             >
               {t.common.cancel}
             </button>

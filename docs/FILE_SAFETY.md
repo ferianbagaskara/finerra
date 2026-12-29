@@ -19,6 +19,6 @@ Run existing typecheck/lint/unit/build and `verify:browser`, which includes `ver
 3. Existing clean/dirty drafts, including old envelopes without raw/version, export byte preservation and Save As to an empty native-like handle.
 4. Denied permission, failed write/readback, unknown baseline after reload, stale-tab disk and recovery CAS, and nonempty target refusal.
 5. Previous/legacy raw recovery retained, no external requests or sibling storage clearing.
-6. EN/ID, light/dark, compact viewport, actual forms and selected-only/history edits.
+6. EN/ID, light/dark, compact viewport, actual forms and changed-only/history edits (no implicit snapshots for unchanged balances, strict amount validation, explicit zero, exact-date note-only updates).
 
 Automated Chromium tests use synthetic data and native-like, persistable OPFS handles as picker stand-ins. They do not prove physical OS picker behavior, cloud-folder sync, Safari/Firefox editing support or real-device behavior.

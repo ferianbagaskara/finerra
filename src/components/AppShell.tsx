@@ -128,7 +128,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   ? t.shell.showBalancesTitle
                   : t.shell.hideBalancesTitle
               }
-              className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop"
+              className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop"
             >
               {privacyBlur ? (
                 <EyeOff className="size-erra-icon" aria-hidden="true" />
@@ -179,7 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={demo.onExit}
-              className="min-h-erra-control-touch cursor-pointer rounded-erra-pill border border-border-hairline px-4 text-[13px] font-semibold"
+              className="min-h-erra-control-touch cursor-pointer rounded-erra-pill border border-control-border px-4 text-[13px] font-semibold"
             >
               {t.comfort.exitDemo}
             </button>

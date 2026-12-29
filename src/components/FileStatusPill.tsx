@@ -170,7 +170,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-border-hairline bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[960px]:h-erra-control-desktop min-[960px]:px-3 min-[960px]:text-[13px] min-[960px]:whitespace-nowrap"
+        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[960px]:h-erra-control-desktop min-[960px]:px-3 min-[960px]:text-[13px] min-[960px]:whitespace-nowrap"
       >
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}

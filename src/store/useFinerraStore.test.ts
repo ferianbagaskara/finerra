@@ -350,6 +350,25 @@ describe('useFinerraStore', () => {
     expect(dropStore.getState().data.meta.revision).toBe(3);
   });
 
+  it('rejects an old bulk form queued behind another same-session mutation before any stale write', async () => {
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv: createMemoryKvStore(),
+      host: { showOpenFilePicker: async () => [mock.handle] },
+      today: () => '2026-12-22', nowIso: () => '2026-12-22T10:00:00.000Z',
+    });
+    await store.getState().openLocalFile();
+    const expected = store.getState().data;
+    const prior = store.getState().bulkUpdateBalances([{ accountId: 'acc-1', balance: 25 }], '2026-12-22');
+    const stale = store.getState().bulkUpdateBalances([{ accountId: 'acc-1', balance: 99 }], '2026-12-22', expected);
+    const rejection = expect(stale).rejects.toThrow('Data changed before balance updates could be saved');
+    await prior;
+    await rejection;
+    expect(mock.getDiskData().snapshots[0]?.balance).toBe(25);
+    expect(mock.getDiskData().meta.revision).toBe(expected.meta.revision + 1);
+    expect(mock.createWritable).toHaveBeenCalledTimes(1);
+  });
+
   it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in a verified file', async () => {
     let clockTick = 0;
     const kv = createMemoryKvStore();

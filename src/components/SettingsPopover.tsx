@@ -73,7 +73,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         title={t.settings.title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop ${className}`}
+        className={`inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop ${className}`}
       >
         <Settings className="size-erra-icon" aria-hidden="true" />
       </button>
@@ -200,7 +200,7 @@ function CurrencySettings() {
             pushToast(t.dataExports.saveNewFailed, 'error'),
           );
         }}
-        className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-erra-control-desktop"
+        className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-control-border bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-erra-control-desktop"
       >
         {CURRENCY_LIST.map((c) => (
           <option key={c.code} value={c.code}>

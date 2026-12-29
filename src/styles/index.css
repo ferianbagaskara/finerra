@@ -157,6 +157,11 @@
   outline-offset: var(--erra-control-focus-offset);
 }
 
+/* Keep keyboard focus immediate: Tailwind's transition-colors includes outline-color. */
+.transition-colors:focus-visible {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+}
+
 :where(input, select, textarea).border,
 .border:has(> input:not([type="checkbox"]):not([type="radio"])) {
   border-color: var(--erra-color-control-border);
@@ -166,4 +171,10 @@
   :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
     font-size: var(--erra-typography-mobile-input-size);
   }
+}
+
+/* Center the balance editor in the safe viewport, preserving its standard 560px frame. */
+.erra-bulk-dialog {
+  inset-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+  max-height: min(90dvh, calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom))));
 }

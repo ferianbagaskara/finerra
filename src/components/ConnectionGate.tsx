@@ -16,7 +16,7 @@ import { FinerraLogo, LogoMark } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 
 const button =
-  'inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-control-border bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50';
 export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
   onTryDemo,
 }) => {
@@ -226,6 +226,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
                 recovery
                   ? button
                   : button
+                      .replace('border-control-border', 'border-transparent')
                       .replace('bg-elevated', 'bg-cta-marigold')
                       .replace('text-ink-primary', 'text-ink-on-bright')
                       .replace(

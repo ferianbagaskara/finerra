@@ -272,7 +272,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenAddAccount(tier)}
-                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-subtle"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-subtle"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       {t.wealth.addAccount}

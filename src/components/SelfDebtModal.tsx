@@ -251,7 +251,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.selfDebtModal.closeAria}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -369,7 +369,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     key={months}
                     type="button"
                     onClick={() => applyPresetMonths(months)}
-                    className="min-h-[34px] cursor-pointer rounded-full border border-border-hairline bg-subtle px-3 py-1 text-[12px] font-medium text-ink-primary tabular-nums transition-colors hover:bg-border-hairline/70"
+                    className="min-h-[34px] cursor-pointer rounded-full border border-control-border bg-subtle px-3 py-1 text-[12px] font-medium text-ink-primary tabular-nums transition-colors hover:bg-border-hairline/70"
                   >
                     {t.selfDebtModal.presetMonths(months)}
                   </button>
@@ -459,7 +459,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleReopen()}
-                      className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink-primary hover:bg-canvas"
+                      className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink-primary hover:bg-canvas"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       {t.selfDebtModal.reopenAsActive}
@@ -470,7 +470,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowCloseEarly((v) => !v)}
-                      className="w-fit cursor-pointer rounded-full border border-border-hairline bg-surface px-3.5 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
+                      className="w-fit cursor-pointer rounded-full border border-control-border bg-surface px-3.5 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       {showCloseEarly
                         ? t.selfDebtModal.hideCloseEarly
@@ -561,7 +561,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
+            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
               {t.common.cancel}
             </Dialog.Close>
             <button
