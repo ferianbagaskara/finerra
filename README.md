@@ -21,7 +21,7 @@ Finerra is a private personal finance tracker for your wealth and cash-purchase 
 For a fully editable trial, **Download example data to test-drive** remains available. Open the downloaded `example-finance-data.json` as a separate file using the normal safe switching flow. If the browser blocks the demo's session marker, use this download instead.
 
 ### 2. Start with your own data (Desktop Chrome, Edge, or Brave)
-1. Click **Create new file** and choose where to save `finance-data.json` on your computer.
+1. Choose the currency for your new file, click **Create new file**, and choose where to save `finance-data.json` on your computer.
 2. Every change saves straight to that file automatically (with raw baseline verification before saving and readback verification after).
 3. When you refresh or return later, Finerra resumes your last tab automatically if browser permission is still granted; otherwise click **Continue with this file** to reconnect.
 

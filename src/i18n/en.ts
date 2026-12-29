@@ -91,6 +91,12 @@ export const en = {
     },
   },
   gate: {
+    loadingTitle: 'Loading Finerra',
+    loadingHelp: 'Checking your local file and recovery copies.',
+    newFileCurrency: 'Currency for new file',
+    welcomeDemoHelp: 'Explore the app without changing your own data.',
+    welcomeDataPrivacy: 'Your data stays in your JSON file. No account or automatic sync.',
+    welcomeTransferHelp: 'To continue on another device, transfer the latest file or wait for cloud sync to finish. Browser storage is for recovery only.',
     title: 'Open or create your finance data file',
     switchTitle: 'Close or switch file',
     subtitleBefore: 'Finerra tracks your wealth and self-debt directly on a single ',

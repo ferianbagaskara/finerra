@@ -11,7 +11,7 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview",
-    "verify:browser": "node scripts/verify-browser.mjs && node scripts/verify-ux.mjs && node scripts/verify-file-only.mjs && node scripts/verify-erra.mjs && node scripts/verify-border-roles.mjs && node scripts/verify-bulk-balances.mjs && node scripts/verify-inline-snapshot.mjs && node scripts/verify-portability.mjs && node scripts/benchmark-local.mjs --smoke",
+    "verify:browser": "node scripts/verify-browser.mjs && node scripts/verify-ux.mjs && node scripts/verify-file-only.mjs && node scripts/verify-erra.mjs && node scripts/verify-border-roles.mjs && node scripts/verify-bulk-balances.mjs && node scripts/verify-inline-snapshot.mjs && node scripts/verify-portability.mjs && node scripts/verify-welcome.mjs && node scripts/benchmark-local.mjs --smoke",
     "verify:ux": "node scripts/verify-ux.mjs",
     "verify:file-only": "node scripts/verify-file-only.mjs",
     "verify:upgrade": "node scripts/verify-file-upgrade.mjs",

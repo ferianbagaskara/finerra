@@ -3,7 +3,7 @@
 ## Contract
 The chosen local JSON is the editable source of truth. A successful write must pass exact raw-baseline checks and exact readback. Financial schema v1 and math are unchanged. Finerra does not provide cloud synchronization. Edit from one device at a time, wait for a verified save and the external sync/transfer to finish, then open the latest file on the next device. A raw baseline comparison only sees changes that have actually reached the linked file; it is not a cross-device distributed lock and cannot detect simultaneous/offline edits before a sync provider delivers them.
 
-- Create/Open use native pickers. Unsupported browsers have a read-only demo and recovery downloads only.
+- Create/Open use native pickers. Unsupported browsers have a read-only demo and recovery downloads only. The shared welcome layout groups recovery and capability warnings before file actions; currency choice applies only to Create. Loading status never enables file actions before hydration.
 - No ordinary browser-only create, upload/import, resume, disconnect-to-edit or download-as-save path.
 - Old clean and dirty browser copies are **Recovery copy**. Preserve raw text, envelope extensions, original/previous/legacy records. Downloading is not saving the linked file and never clears dirty state.
 - Mutation entry points and live UI share `canEditFile`. Permission loss, dirty/error/conflict/unknown baseline pauses all changes, including currency, CRUD and shortcuts.

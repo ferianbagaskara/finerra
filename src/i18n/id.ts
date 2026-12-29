@@ -93,6 +93,12 @@ export const id: TranslationDict = {
     },
   },
   gate: {
+    loadingTitle: 'Memuat Finerra',
+    loadingHelp: 'Memeriksa file lokal dan salinan pemulihan Anda.',
+    newFileCurrency: 'Mata uang untuk file baru',
+    welcomeDemoHelp: 'Jelajahi aplikasi tanpa mengubah data Anda.',
+    welcomeDataPrivacy: 'Data Anda tetap di file JSON. Tanpa akun atau sinkronisasi otomatis.',
+    welcomeTransferHelp: 'Untuk melanjutkan di perangkat lain, pindahkan file terbaru atau tunggu sinkronisasi cloud selesai. Penyimpanan browser hanya untuk pemulihan.',
     title: 'Buka atau buat file data keuangan Anda',
     switchTitle: 'Tutup atau ganti file',
     subtitleBefore: 'Finerra mencatat kekayaan dan self-debt langsung dalam satu file ',
