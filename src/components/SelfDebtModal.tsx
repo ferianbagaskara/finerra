@@ -244,6 +244,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
                 {t.selfDebtModal.description}
+               {' '} {t.comfort.debtExplanation}
               </Dialog.Description>
             </div>
             <Dialog.Close

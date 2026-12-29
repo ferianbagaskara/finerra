@@ -26,10 +26,6 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
-  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const setCurrency = useFinerraStore((s) => s.setCurrency);
-  const pushToast = useFinerraStore((s) => s.pushToast);
-
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = (next: boolean) => {
@@ -170,40 +166,51 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             </div>
 
             {/* Section 3: Currency (in-app only) */}
-            {showCurrency && (
-              <div className="border-t border-border-hairline pt-3">
-                <label
-                  htmlFor="settings-currency-select"
-                  className="mb-1.5 block text-[12px] font-medium text-ink-muted"
-                >
-                  {t.settings.currency}
-                </label>
-                <select
-                  id="settings-currency-select"
-                  aria-label={t.settings.currencySelectAria}
-                  value={currency}
-                  onChange={(e) => {
-                    const next = e.target.value as CurrencyCode;
-                    void setCurrency(next).catch(() =>
-                      pushToast(t.dataExports.saveNewFailed, 'error'),
-                    );
-                  }}
-                  className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-[40px]"
-                >
-                  {CURRENCY_LIST.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} ({c.symbol})
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1.5 text-[11px] leading-snug text-ink-muted">
-                  {t.settings.currencyCaption}
-                </p>
-              </div>
-            )}
+            {showCurrency && <CurrencySettings />}
           </div>
         </div>
       )}
     </div>
   );
 };
+
+function CurrencySettings() {
+  const { t } = useI18n();
+  const currency = useFinerraStore(
+    (s) => s.data.meta.currency ?? DEFAULT_CURRENCY,
+  );
+  const setCurrency = useFinerraStore((s) => s.setCurrency);
+  const pushToast = useFinerraStore((s) => s.pushToast);
+
+  return (
+    <div className="border-t border-border-hairline pt-3">
+      <label
+        htmlFor="settings-currency-select"
+        className="mb-1.5 block text-[12px] font-medium text-ink-muted"
+      >
+        {t.settings.currency}
+      </label>
+      <select
+        id="settings-currency-select"
+        aria-label={t.settings.currencySelectAria}
+        value={currency}
+        onChange={(e) => {
+          const next = e.target.value as CurrencyCode;
+          void setCurrency(next).catch(() =>
+            pushToast(t.dataExports.saveNewFailed, 'error'),
+          );
+        }}
+        className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-[40px]"
+      >
+        {CURRENCY_LIST.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.code} ({c.symbol})
+          </option>
+        ))}
+      </select>
+      <p className="mt-1.5 text-[11px] leading-snug text-ink-muted">
+        {t.settings.currencyCaption}
+      </p>
+    </div>
+  );
+}

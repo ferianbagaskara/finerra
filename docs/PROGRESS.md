@@ -1,10 +1,10 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 18 — v1.5.0 Data Safety & Security Hardening (Complete)
+**Current Phase:** Phase 19 — Comfort & Clarity (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
-**Last Updated:** 2026-12-26
+**Last Updated:** 2026-12-29
 
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine** — Vite 6 + React 19 + TS + Tailwind v4 (`base: '/finerra/'`) + Vitest + core deps (`zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`); `src/engine/{types,dates,schema,wealth,selfDebt}.ts` w/ EOM/leap clamping, `schemaVersion: 1`, carryover, MoM `%`, 30-day maturity, unrounded self-debt burn & trends + tests.
@@ -60,10 +60,12 @@
 - [x] **Phase 17: Erra Standard Conformance** — Upgraded `vitest` to `^5.1.2`, added fail-closed exact raw UTF-8 baseline checks + exclusive staging + readback verification + `DiskWriteErrorBanner`, safe refresh/resume (`finerra-active-tab`), centered `560px` Welcome/Switch gate, `min-[960px]:` breakpoint, `y=128px` / `min-h-[156px]` KPIs, `scripts/check-quality.mjs`, `scripts/verify-browser.mjs`, and synced docs.
 - [x] **Phase 18: v1.5.0 Data Safety & Security Hardening** — Single-transaction atomic IndexedDB working copies (`runAtomic`, `StaleWorkingCopyError`, `PREVIOUS_WORKING_COPY_KEY`), delayed-save epoch/seq guard, validate-before-mutate imports + 560px `ReplaceDocumentDialog`, zero-write Close/Resume, `NonEmptyTargetFileError` on Create/Save As New, non-destructive `legacy.ts` FINANS migration, strict RFC 8259 duplicate-key scanner + duplicate-ID/orphan-ref validation + Zod `jitless: true`, `assetsInlineLimit: 0` font files, exact cache-name ownership, CSP assertions & CI `verify:browser` gate.
 
+- [x] **Phase 19: Comfort & Clarity** — Isolated read-only demo using actual pages; explicit exit and refresh marker; tier examples; progressive account details/history; selected balance updates, historical-note baseline and stale-form guards; actual record recency/coverage; plain-language Self-Debt, currency and save status. Schema, financial formulas and storage adapters unchanged.
+
 ## Verification Snapshot
-- `npm ci`: pass (`npm audit --omit=dev`: 0 vulnerabilities; full audit: 0 critical/high, 4 moderate dev-only `glob`/`minimatch` pinned upstream by `workbox-build@7.4.1`)
-- `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm run lint`: pass (`scripts/check-quality.mjs`, 53 src + 1 public script, CSP, invariants, `PROGRESS.md` <= 80 lines)
-- `npm test`: pass (17 test files, 128 tests passed on Vitest `5.1.2`)
-- `npm run build`: pass (`vite build`, 69 PWA precache entries, 1442.45 KiB, 0 inlined font data URIs, 16 `.woff2` precached)
-- `npm run verify:browser`: pass (16/16 checks, 0 CSP violations, 0 page errors, 0 external requests, Light/Dark × 320/390/768/960/1440px, exact `y=128px` / `156px` KPIs, `560px` Welcome & dialogs, dirty replacement confirm/cancel, invalid import preservation, nonempty Create New refusal, sibling `'finerra'` cache isolation, FS regressions)
+- `npm ci`, `npm run typecheck`, `npm run lint`: pass; unchanged locked dependencies, CSP and security invariants retained.
+- `npm test`: pass (20 files, 148 tests, including 20 new demo/recency/selection/history regressions).
+- `npm run build`: pass; 72 PWA entries, self-hosted fonts, no schema or storage-adapter changes.
+- `npm run verify:browser`: original 16 checks + 12 UX scenarios; original 320/390/768/960/1440 theme matrix plus 12 EN/ID × light/dark × 320/390/1440 configurations. No page errors, CSP violations or external requests.
+- Verified: read-only demo isolation/refresh/exit, browser and linked-file adapters, save shortcuts, selected-only writes, unchanged no-op, historical note-only edit, same-tab and stale-tab protection, volatile backup labels and unsafe-demo guard, empty history, currency relabelling, blocked demo fallback.
+- `npm audit --omit=dev`: 0 known production vulnerabilities. Native OS file pickers, physical mobile devices, Safari and Firefox not exercised; Chromium synthetic-data regression coverage only.

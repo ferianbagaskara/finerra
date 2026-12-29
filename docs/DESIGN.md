@@ -66,3 +66,11 @@ Clean, calm, approachable software craft built on the shared **Erra Design Syste
 ## 5. Responsive Layout Spec
 - **Desktop (`>= 960px`):** `max-w-[1200px]` centered container INCLUDING `24px` outer gutters (`px-6`), airy `82px` header (`py-4` + `50px` centered pill nav dock with `40px` inner `14px` tab buttons). Equal side tracks with intrinsic minimums keep the dock centered without colliding at `960px`.
 - **Tablet & Mobile (`< 960px`):** `76px` header (`px-4`, `16px` outer gutters), centered floating bottom icon-over-label pill dock (`max-w-[448px]`, `min-h-[50px]` touch targets, safe-area inset clearance), viewport-clamped popovers, single-column stacked cards (`rounded-2xl`, `p-4`), Self-Debt 7-column table transforms into structured item cards below `768px`. Zero horizontal overflow down to `320px`.
+
+
+## Comfort Update: Progressive Disclosure
+- Retain the four destinations and Erra shell, neutral styling, three Overview metrics, and 560px forms. Supporting metric copy may increase the card height together; 156px remains a minimum, not a clipping rule.
+- Read-only demo uses the actual pages and shell, with a persistent plain-language sample-data banner and a 44px Exit demo control. Do not show inert edit/save buttons or imply sample data is a real saved file.
+- Put account name, tier examples and balance first; optional details and detailed balance history use native keyboard-operable disclosures. Existing optional information is visible on open; maturity remains visible in the collapsed summary. Never collapse validation errors out of reach.
+- Balance selection uses labelled touch-sized checkboxes and a clear selected/changed count. A review suggestion is neutral text, not an alarm or assumed financial problem. Current and historical dates must match the values shown.
+- New mobile amount/text inputs use 16px to avoid focus zoom. New copy is maintained in English and Bahasa Indonesia. Test both themes and 320px screens, keyboard navigation, errors, and storage failure states.

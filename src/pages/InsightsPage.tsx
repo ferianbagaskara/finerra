@@ -40,7 +40,7 @@ import {
   getTierMeta,
 } from '../lib/format';
 import { getChartPalette, type ChartPalette } from '../lib/theme';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
 import { useThemeStore } from '../store/useThemeStore';
 
@@ -174,13 +174,13 @@ const ActiveCountTooltip: React.FC<BurnTooltipProps> = ({ active, payload, lang,
 
 export const InsightsPage: React.FC = () => {
   const { lang, t } = useI18n();
-  const accounts = useFinerraStore((s) => s.data.accounts);
-  const snapshots = useFinerraStore((s) => s.data.snapshots);
-  const selfDebtItems = useFinerraStore((s) => s.data.selfDebtItems);
-  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const insightsRange = useFinerraStore((s) => s.insightsRange);
-  const setInsightsRange = useFinerraStore((s) => s.setInsightsRange);
-  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
+  const accounts = useFinerraView((s) => s.data.accounts);
+  const snapshots = useFinerraView((s) => s.data.snapshots);
+  const selfDebtItems = useFinerraView((s) => s.data.selfDebtItems);
+  const currency = useFinerraView((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const insightsRange = useFinerraView((s) => s.insightsRange);
+  const setInsightsRange = useFinerraView((s) => s.setInsightsRange);
+  const privacyBlur = useFinerraView((s) => s.privacyBlur);
   const theme = useThemeStore((s) => s.theme);
   const chart = useMemo(() => getChartPalette(theme), [theme]);
 
