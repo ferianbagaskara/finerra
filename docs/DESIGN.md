@@ -23,7 +23,7 @@ Clean, calm, approachable software craft built on the shared **Erra Design Syste
 | **Border** | `--color-border-hairline` | `#E6E8EC` | `#2A303C` | `1px` crisp dividers and card borders |
 | **Primary Ink** | `--color-ink-primary` | `#111111` | `#F3F4F6` | Headings, KPI figures, body text |
 | **Brand Spine** | `--color-ink-slate` | `#1F2937` | `#F3F4F6` | Logo vertical spine |
-| **Muted Ink** | `--color-ink-muted` | `#6B7280` | `#9CA3AF` | Secondary labels, dates, metadata |
+| **Muted Ink** | `--color-ink-muted` | `#626B79` | `#9CA3AF` | Secondary labels, dates, metadata |
 | **Muted on Subtle** | `--color-ink-muted-subtle` | `#626B79` | `#9CA3AF` | Table headers, inactive segmented controls on `--color-subtle` |
 | **Active Pill** | `--color-pill-active` | `#1F2937` | `#F3F4F6` | Active nav, segmented pill, focus ring (`#FFFFFF` / `#111111` ink) |
 | **Primary CTA** | `--color-cta-marigold` | `#F5B82E` | `#F5B82E` | Primary action pill button (`#111111` ink) ONLY |
@@ -65,7 +65,7 @@ Clean, calm, approachable software craft built on the shared **Erra Design Syste
 
 ## 5. Responsive Layout Spec
 - **Desktop (`>= 960px`):** `max-w-[1200px]` centered container INCLUDING `24px` outer gutters (`px-6`), airy `82px` header (`py-4` + `50px` centered pill nav dock with `40px` inner `14px` tab buttons). Equal side tracks with intrinsic minimums keep the dock centered without colliding at `960px`.
-- **Tablet & Mobile (`< 960px`):** `76px` header (`px-4`, `16px` outer gutters), centered floating bottom icon-over-label pill dock (`max-w-[448px]`, `min-h-[50px]` touch targets, safe-area inset clearance), viewport-clamped popovers, single-column stacked cards (`rounded-2xl`, `p-4`), Self-Debt 7-column table transforms into structured item cards below `768px`. Zero horizontal overflow down to `320px`.
+- **Tablet & Mobile (`< 960px`):** `76px` header (`px-4`, `16px` outer gutters), centered floating bottom icon-over-label pill dock (`max-w-[448px]`, 62px dock / 48px touch targets, safe-area inset clearance), viewport-clamped popovers, single-column stacked cards (`rounded-2xl`, `p-4`), Self-Debt 7-column table transforms into structured item cards below `768px`. Zero horizontal overflow down to `320px`.
 
 
 ## Comfort Update: Progressive Disclosure
@@ -77,3 +77,14 @@ Clean, calm, approachable software craft built on the shared **Erra Design Syste
 
 ## File-only welcome and recovery
 Keep the existing 560px welcome card and Erra geometry. Create new file/Open existing file are native-file actions; unsupported browsers see a plain explanation and disabled controls. Recovery copy is a distinct, non-editable state with Download recovery JSON and Save recovery to new file. Older recovery copies use a compact disclosure. Use Saved to file only after verified disk content. Explain external sync/JSON transfer plainly; never imply browser recovery synchronizes devices. The read-only demo remains a separate entry point.
+
+
+## Erra v1.0.0 token adoption
+
+Pinned source: [Erra Design System v1.0.0, commit `66a6813e332760d8a72698308b22adf4298e4ad7`](https://github.com/ferianbagaskara/erra-design-system/tree/66a6813e332760d8a72698308b22adf4298e4ad7). `src/styles/erra/tokens.css` is its exact generated file (SHA-256 `25536628083ddd5af55b8bc5dd280cb1beb88bf76ef49507bdc58582ca7252f7`), imported once; only local aliases may change. `npm run check:erra` runs offline in `verify:ci`. Shared neutral surfaces, muted/active/brand colors, focus, text-input boundaries, font, frame, header/nav, card/heading/KPI and dialog/control dimensions now resolve shared variables. The Finerra logo, brand-specific financial tier/delta/debt colors, and domain calculations are unchanged. Root `data-brand` and `data-theme` drive the canonical tokens; `.dark` remains synchronized for existing app styles. New visits default to system appearance; the existing `finerra-theme` explicit preference remains authoritative, with blocked storage handled safely.
+
+### Scoped exceptions and evidence
+- Financial KPI font sizes adapt to dense 2-decimal amounts and 4-column grids rather than clipping or shrinking all labels. The domain chart palette (including explicit gridline, tier, debt and delta colors) remains independently defined for distinct data series. Revisit on changes to metric precision or chart design.
+- The 560px Bulk Update dialog remains a right-hand drawer, because existing selected balance/history workflows require stacked scrolling fields; welcome uses extra padding to separate file/recovery actions. Tiny header hides only the wordmark while keeping the logo and labeled utilities (long localized file-status text may ellipsize; the complete state is in its accessible label and menu, never shrink it below 12px), and navigation has 4 fixed destinations; no overflow menu needed with measured fit. Revisit on any new main destination or longer localized labels.
+- Boot fallback stays self-contained even when the React/CSS bundle fails. Font and static recovery styles remain local and independent; no remote assets or persistent data migration. Revisit only if bootstrap/recovery contract changes.
+- Adoption is not full conformance certification. Automated production comparison, exact file guards and responsive checks are recorded in `docs/PROGRESS.md`; real device/OS picker, screen-reader and physical cloud sync checks remain manual. Review: Finerra maintainer, 29 Dec 2026, on next design revision or change to the above patterns.

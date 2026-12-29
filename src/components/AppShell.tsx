@@ -71,7 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
       <header className="relative z-20 bg-canvas">
-        <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-2 px-4 py-4 max-[360px]:gap-1 min-[960px]:grid min-[960px]:min-h-[82px] min-[960px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] min-[960px]:items-center min-[960px]:gap-3 min-[960px]:px-6">
+        <div className="mx-auto flex min-h-erra-header-mobile max-w-erra-frame items-center justify-between gap-2 px-erra-gutter-mobile py-4 max-[360px]:gap-1 min-[960px]:grid min-[960px]:min-h-erra-header-desktop min-[960px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] min-[960px]:items-center min-[960px]:gap-3 min-[960px]:px-erra-gutter-desktop">
           {/* Left: Brand Lockup */}
           <div className="flex min-w-0 items-center">
             <FinerraLogo
@@ -84,7 +84,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Center: Desktop Floating Pill Nav Dock */}
           <nav
             aria-label={t.nav.primaryAria}
-            className="hidden h-[50px] items-center gap-1 rounded-full border border-border-hairline bg-elevated p-1 min-[960px]:flex"
+            className="hidden h-erra-nav-desktop items-center gap-erra-nav-gap rounded-erra-pill border border-border-hairline bg-elevated p-erra-nav-padding-desktop min-[960px]:flex"
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -94,7 +94,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors min-[1080px]:px-4 ${
+                  className={`inline-flex h-erra-nav-item-desktop cursor-pointer items-center justify-center whitespace-nowrap rounded-erra-pill px-3.5 text-erra-nav font-semibold transition-colors min-[1080px]:px-4 ${
                     active
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-subtle hover:text-ink-primary'
@@ -128,12 +128,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                   ? t.shell.showBalancesTitle
                   : t.shell.hideBalancesTitle
               }
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
+              className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop"
             >
               {privacyBlur ? (
-                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                <EyeOff className="size-erra-icon" aria-hidden="true" />
               ) : (
-                <Eye className="h-4 w-4" aria-hidden="true" />
+                <Eye className="size-erra-icon" aria-hidden="true" />
               )}
             </button>
 
@@ -150,7 +150,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={handlePrimaryCta}
                 aria-label={primaryCtaLabel}
-                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:h-10 min-[960px]:w-auto min-[960px]:px-4"
+                className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-erra-pill bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:h-erra-control-desktop min-[960px]:w-auto min-[960px]:px-4"
               >
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden min-[960px]:inline">
@@ -162,7 +162,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pt-2 pb-[calc(6.75rem+env(safe-area-inset-bottom))] min-[960px]:px-6 min-[960px]:pb-12">
+      <main className="mx-auto flex max-w-erra-frame flex-col gap-erra-section px-erra-gutter-mobile pt-erra-page-top pb-[calc(6.75rem+env(safe-area-inset-bottom))] min-[960px]:px-erra-gutter-desktop min-[960px]:pb-12">
         {demo ? (
           <section
             aria-label={t.comfort.demoTitle}
@@ -179,7 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={demo.onExit}
-              className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline px-4 text-[13px] font-semibold"
+              className="min-h-erra-control-touch cursor-pointer rounded-erra-pill border border-border-hairline px-4 text-[13px] font-semibold"
             >
               {t.comfort.exitDemo}
             </button>
@@ -197,9 +197,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Mobile & Tablet Floating Bottom Pill Nav */}
       <nav
         aria-label={t.nav.mobileAria}
-        className="fixed inset-x-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[448px] rounded-full border border-border-hairline bg-elevated p-1.5 min-[960px]:hidden"
+        className="fixed inset-x-erra-nav-outer-gap bottom-[calc(var(--erra-navigation-bottom-offset)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[448px] rounded-erra-pill border border-border-hairline bg-elevated p-erra-nav-padding-mobile min-[960px]:hidden"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-4 gap-erra-nav-gap">
           {NAV_ITEMS.map((item) => {
             const active = activeTab === item.id;
             const Icon = item.icon;
@@ -209,13 +209,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex min-h-[50px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[12px] font-semibold transition-colors ${
+                className={`flex min-h-erra-nav-item-mobile min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-erra-pill px-1 py-1 text-erra-nav-mobile font-semibold transition-colors ${
                   active
                     ? 'bg-pill-active text-pill-active-ink'
                     : 'text-ink-muted-subtle hover:bg-subtle hover:text-ink-primary'
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <Icon className="size-erra-icon" aria-hidden="true" />
                 <span className="truncate">{item.label}</span>
               </button>
             );

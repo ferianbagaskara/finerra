@@ -238,7 +238,7 @@ export const InsightsPage: React.FC = () => {
       <div className="flex flex-col gap-3">
         {/* Page-level Heading */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
+          <h1 className="text-erra-heading leading-[var(--erra-typography-heading-line)] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.insights.title}
           </h1>
           <p className="text-[12px] text-ink-muted">{t.insights.subtitle}</p>
@@ -246,7 +246,7 @@ export const InsightsPage: React.FC = () => {
 
         {/* 3 KPI Cards */}
         <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center justify-between gap-2">
               <h2 className="text-[12px] font-medium text-ink-muted">{t.insights.periodGrowth}</h2>
               {periodStats.periodPercent !== null ? (
@@ -264,7 +264,7 @@ export const InsightsPage: React.FC = () => {
               ) : null}
             </div>
             <p
-              className={`mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px] ${
+              className={`mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
                 periodStats.periodGrowth === null
                   ? 'text-ink-primary'
                   : periodStats.periodGrowth >= 0
@@ -285,14 +285,14 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">
                 {t.insights.avgMonthlyGrowth}
               </h2>
             </div>
             <p
-              className={`mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px] ${
+              className={`mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
                 periodStats.avgMonthlyGrowth === null
                   ? 'text-ink-primary'
                   : periodStats.avgMonthlyGrowth >= 0
@@ -311,13 +311,13 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">
                 {t.insights.currentMonthlyBurn}
               </h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-[30px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
               <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
             </p>
             <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
@@ -338,7 +338,7 @@ export const InsightsPage: React.FC = () => {
 
       {/* Wealth Row: 4-line Wealth journey + Standalone Monthly wealth growth */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
@@ -490,7 +490,7 @@ export const InsightsPage: React.FC = () => {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyWealthGrowth}
@@ -556,7 +556,7 @@ export const InsightsPage: React.FC = () => {
 
       {/* Self-Debt Trends Row: Two Separate Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyBurnTrend}
@@ -627,7 +627,7 @@ export const InsightsPage: React.FC = () => {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+        <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.activeSelfDebtItems}

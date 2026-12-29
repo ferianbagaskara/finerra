@@ -137,6 +137,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   };
 
   const handleExportCsv = () => {
+    triggerRef.current?.focus();
     setOpen(false);
     onOpenDataExports();
   };
@@ -169,7 +170,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[104px] max-[380px]:px-2 max-[380px]:text-[11px] min-[960px]:h-10 min-[960px]:px-3 min-[960px]:text-[13px] min-[960px]:whitespace-nowrap"
+        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-border-hairline bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[960px]:h-erra-control-desktop min-[960px]:px-3 min-[960px]:text-[13px] min-[960px]:whitespace-nowrap"
       >
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
@@ -207,7 +208,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
                 type="button"
                 role="menuitem"
                 onClick={handleReconnect}
-                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+                className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
               >
                 <FolderOpen
                   className="h-4 w-4 shrink-0 text-ink-muted"
@@ -228,7 +229,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={handleRetryDiskSave}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+                  className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
                 >
                   <RefreshCw
                     className="h-4 w-4 shrink-0 text-ink-muted"
@@ -246,7 +247,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
               type="button"
               role="menuitem"
               onClick={handleDownloadBackup}
-              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
             >
               <Download
                 className="h-4 w-4 shrink-0 text-ink-muted"
@@ -259,7 +260,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
               type="button"
               role="menuitem"
               onClick={handleExportCsv}
-              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
             >
               <FileSpreadsheet
                 className="h-4 w-4 shrink-0 text-ink-muted"
@@ -274,7 +275,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
               type="button"
               role="menuitem"
               onClick={handleCloseSwitch}
-              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:min-h-[40px]"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:min-h-erra-control-desktop"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t.filePill.closeSwitchFile}</span>

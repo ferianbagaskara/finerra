@@ -7,7 +7,7 @@ description: Core engineering guardrails, Archetype 1 stack constraints, approve
 ## 1. Source of Truth & Precedence
 Before writing code, consult:
 - `docs/PRD.md` — functional requirements, exact 4-tab scope, and domain math.
-- `docs/DESIGN.md` — Soft Modern Consumer colors, typography, radii, and anti-slop bans.
+- `docs/DESIGN.md` — pinned Erra tokens, approved app-specific exceptions, and anti-slop rules. Map local styles to shared tokens; vendor `src/styles/erra/tokens.css` byte-for-byte only on an approved version change.
 - `docs/PROGRESS.md` — active phase, completed items, and next step.
 - **Precedence:** Project specs (`docs/PRD.md`, `docs/DESIGN.md`, `AGENTS.md`, and custom `.agents/skills/{anti-slop-ui,antigravity-orchestrator,finerra-domain-math}`) override third-party community skills whenever rules conflict. Ignore Next.js/SSR/backend/locale-auto-detection guidance from external skills.
 
@@ -36,6 +36,7 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
 ## 4. Mandatory Verification Loop
 Before marking any task complete, all checks must pass with zero errors:
 ```bash
+npm run check:erra     # exact shared design token provenance
 npm run typecheck      # tsc --noEmit
 npm run lint           # scripts/check-quality.mjs (anti-slop, CSP, zero-network, invariants)
 npm test               # vitest run

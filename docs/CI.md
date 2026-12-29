@@ -47,7 +47,7 @@ builds a deliberately different baseline under `.local`, not another deployment.
 
 | App | `verify:ci` preserves |
 | --- | --- |
-| Finerra | Typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only) |
+| Finerra | Offline `check:erra` exact token pin; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption) |
 | Gimerra | Typecheck; ESLint; unit tests; JSON fixture; anti-slop; build; all `test:browser` suites (original, AI resume, UX, file-only) |
 | Filmerra | Existing `verify` (typecheck, ESLint, unit, JSON fixtures, anti-slop, build), then all 14 `check:shell` scripts, including migration/upgrade and file safety |
 
@@ -59,7 +59,7 @@ while developing, then run the complete gate before asking to merge.
 The default gate preserves the existing upgrade/recovery coverage. It does not
 pretend to have tested every historical public release. Finerra's optional
 `FINERRA_PREVIOUS_DIST=/path/to/old/dist npm run verify:upgrade` specifically needs
-the retained **pre-file-only browser-editing build**, not today's PR base. Filmerra
+the retained **pre-file-only browser-editing build**, not today's PR base. For Erra/theme adoption, `FINERRA_PRE_ERRA_DIST=/path/to/previous/dist npm run verify:browser` instead uses the actual prior file-only production build, checking theme and unchanged file through the same origin. Filmerra
 also retains its `FILMERRA_V1_DIST`, `FILMERRA_PRE_STANDARD_DIST`,
 `FILMERRA_PRE_SAFETY_DIST` and `FILMERRA_PRE_FILE_ONLY_DIST` options for the matching
 historical fixtures. Run applicable actual-old-build checks for storage/schema
