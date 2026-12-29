@@ -79,7 +79,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       <div className="flex flex-col gap-3">
         {/* Wealth Header Toolbar */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
+          <h1 className="text-erra-heading leading-[var(--erra-typography-heading-line)] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.wealth.title}
           </h1>
           <p className="text-[12px] text-ink-muted">{t.wealth.subtitle}</p>
@@ -90,11 +90,11 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           aria-label={t.wealth.summaryAria}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[960px]:grid-cols-4"
         >
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">{t.wealth.totalWealth}</h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
               <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
             </p>
             <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
@@ -109,7 +109,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
             return (
               <div
                 key={tier}
-                className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5"
+                className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop"
               >
                 <div className="flex min-h-[20px] items-center justify-between gap-2">
                   <h2 className="inline-flex items-center gap-2 text-[12px] font-medium text-ink-muted">
@@ -124,7 +124,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     {formatPercent(tierSummary.sharePercent, 1, lang)}
                   </span>
                 </div>
-                <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+                <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
                   <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                 </p>
                 <p className="mt-2 text-[12px] text-ink-muted">{meta.description}</p>
@@ -135,7 +135,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       </div>
 
       {/* Liquidity Allocation 100% Segmented Bar */}
-      <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+      <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[16px] leading-[22px] font-semibold text-ink-primary">
             {t.wealth.liquidityAllocation}
@@ -144,7 +144,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenAddAccount()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:min-h-[40px]"
+              className="inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[960px]:min-h-erra-control-desktop"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t.wealth.addAccount}</span>
@@ -231,7 +231,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           return (
             <section
               key={tier}
-              className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5"
+              className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                 <div className="flex items-center gap-2.5">

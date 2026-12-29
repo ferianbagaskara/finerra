@@ -73,9 +73,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         title={t.settings.title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10 ${className}`}
+        className={`inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop ${className}`}
       >
-        <Settings className="h-4 w-4" aria-hidden="true" />
+        <Settings className="size-erra-icon" aria-hidden="true" />
       </button>
 
       {open && (
@@ -97,13 +97,13 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
               <div
                 role="group"
                 aria-label={t.settings.appearance}
-                className="grid grid-cols-2 gap-1 rounded-full border border-border-hairline bg-subtle p-1"
+                className="grid grid-cols-2 gap-1 rounded-erra-pill border border-border-hairline bg-subtle p-1"
               >
                 <button
                   type="button"
                   aria-pressed={theme === 'light'}
                   onClick={() => setTheme('light')}
-                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'light'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -116,7 +116,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={theme === 'dark'}
                   onClick={() => setTheme('dark')}
-                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'dark'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -136,13 +136,13 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
               <div
                 role="group"
                 aria-label={t.settings.language}
-                className="grid grid-cols-2 gap-1 rounded-full border border-border-hairline bg-subtle p-1"
+                className="grid grid-cols-2 gap-1 rounded-erra-pill border border-border-hairline bg-subtle p-1"
               >
                 <button
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLanguage('en')}
-                  className={`min-h-[40px] cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'en'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -154,7 +154,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={lang === 'id'}
                   onClick={() => setLanguage('id')}
-                  className={`min-h-[40px] cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'id'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -200,7 +200,7 @@ function CurrencySettings() {
             pushToast(t.dataExports.saveNewFailed, 'error'),
           );
         }}
-        className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-[40px]"
+        className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-erra-control-desktop"
       >
         {CURRENCY_LIST.map((c) => (
           <option key={c.code} value={c.code}>

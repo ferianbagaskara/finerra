@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 21 — CI standardization (verified locally; publication pending)
+**Current Phase:** Phase 22 — Erra v1.0.0 adoption (locally verified; publication pending)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-29
@@ -62,10 +62,14 @@
 - [x] **Phase 19: Comfort & Clarity** — Isolated read-only demo using actual pages; explicit exit and refresh marker; tier examples; progressive account details/history; selected balance updates, historical-note baseline and stale-form guards; actual record recency/coverage; plain-language Self-Debt, currency and save status. Schema, financial formulas and storage adapters unchanged.
 - [x] **Phase 20: File-only editing** — Native Create/Open and verified writes only; unsupported browsers have read-only demo/recovery downloads. Legacy clean/dirty drafts are recovery-only. Exact-CAS recovery archive preserves original/previous records, Save As rejects nonempty targets, failed writes block editing, and retries recheck recovery ownership before stream/close. File lifecycle docs and agents updated.
 
-## CI standardization (local implementation; publication pending)
+## CI standardization (historical implementation snapshot)
 - Added the shared `CI / verify` gate for PRs to main, main pushes and manual checks; Pages upload/deploy is restricted to successful current-main push runs. Manual/PR runs cannot deploy; build token is read-only and deployments are serialized separately.
 - Pinned Node/npm, runner, action commits and lockfile Chromium selection; preserved all existing app-specific checks behind `npm run verify:ci`. See [CI contract](CI.md) for local setup, historical-build checks, limitations and maintainer-required branch protection.
 - Full `npm run verify:ci` passes on Node 22.24.0/npm 10.9.9: 162 unit tests, production build, 16 original browser groups, 12 UX groups/12 viewport-theme-language configurations, and 6 file-only groups using official Chromium headless shell 161.0.8219.4. Workflow event/permission/rerun tests pass; actionlint passes except its unsupported `queue: max` key, checked against current GitHub docs. Hosted Ubuntu/Pages execution remains pending; no remote publication or settings changed.
+
+## Phase 22 — Erra v1.0.0 adoption
+- Pinned generated CSS and offline checksum gate; actual shared tokens now drive shell, typography, theme, cards, controls and dialogs. Existing brand/domain logic and file-only safety preserved. Corrected controlled Radix dialog focus restoration; mobile dock is 62px/48px, mobile text inputs 16px, and explicit stored appearance remains authoritative over new OS default.
+- Full `verify:ci` PASS on Node 22.24.0/npm 10.9.9, Chromium headless shell 161.0.8219.4: 162 unit tests, 16 existing + 12 UX + 6 file-only + 17 new Erra groups, including 12 viewport/theme configurations (320/390/768/960/1200/1440), keyboard/form/focus, contrast, nonempty synthetic file and same-origin prior-main build (`31f9dc94a846615676d3af3134aae82639d4c97f`) upgrade. Exact token hash and altered-copy rejection, canonical 457 assertions, production audit zero. No page/CSP/outbound errors. Browser captures before/after retain layout; actual OS picker, physical devices, other browser engines, 200% browser zoom and screen-reader checks are not run.
 
 ## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files.

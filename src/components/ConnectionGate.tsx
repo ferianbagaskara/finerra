@@ -16,7 +16,7 @@ import { FinerraLogo, LogoMark } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 
 const button =
-  'inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50';
 export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
   onTryDemo,
 }) => {
@@ -60,7 +60,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
       <header className="w-full">
-        <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-3 px-4 py-4 min-[960px]:min-h-[82px] min-[960px]:px-6">
+        <div className="mx-auto flex min-h-erra-header-mobile max-w-erra-frame items-center justify-between gap-3 px-erra-gutter-mobile py-4 min-[960px]:min-h-erra-header-desktop min-[960px]:px-erra-gutter-desktop">
           <FinerraLogo markSize={24} />
           <SettingsPopover showCurrency={false} />
         </div>
@@ -68,7 +68,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-6 min-[960px]:py-12">
         <section
           aria-labelledby="connection-gate-title"
-          className="w-full max-w-[560px] rounded-2xl border border-border-hairline bg-surface p-5 min-[960px]:rounded-3xl min-[960px]:p-8"
+          className="w-full max-w-erra-dialog rounded-2xl border border-border-hairline bg-surface p-5 min-[960px]:rounded-3xl min-[960px]:p-8"
         >
           <div className="text-center">
             <LogoMark size={36} className="mx-auto" />
@@ -255,7 +255,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
               {t.gate.currencyLabel}
               <select
                 aria-label={t.gate.currencyLabel}
-                className="min-h-[44px] max-w-[65%] rounded-xl border border-border-hairline bg-elevated px-3 text-[13px] text-ink-primary"
+                className="min-h-erra-control-touch max-w-[65%] rounded-xl border border-border-hairline bg-elevated px-3 text-[13px] text-ink-primary"
                 value={currency}
                 disabled={blocked || !supported}
                 onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
@@ -285,7 +285,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             </button>
             {unsafeDemo && <p>{t.comfort.demoNeedsBackup}</p>}
             <button
-              className="min-h-[44px] cursor-pointer rounded-full px-3 underline underline-offset-4"
+              className="min-h-erra-control-touch cursor-pointer rounded-full px-3 underline underline-offset-4"
               disabled={blocked}
               onClick={() =>
                 void act(() =>

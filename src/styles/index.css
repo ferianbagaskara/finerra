@@ -1,25 +1,60 @@
 @import "tailwindcss";
+@import "./erra/tokens.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Bridge existing Tailwind utilities to the pinned framework-independent contract. */
+@theme inline {
+  --font-sans: var(--erra-typography-family);
+  --color-canvas: var(--erra-color-canvas);
+  --color-surface: var(--erra-color-surface);
+  --color-elevated: var(--erra-color-elevated);
+  --color-subtle: var(--erra-color-subtle);
+  --color-border-hairline: var(--erra-color-border);
+  --color-control-border: var(--erra-color-control-border);
+  --color-ink-primary: var(--erra-color-ink);
+  --color-ink-slate: var(--erra-color-active);
+  --color-ink-muted: var(--erra-color-muted);
+  --color-ink-muted-subtle: var(--erra-color-muted);
+  --color-ink-on-bright: var(--erra-accent-ink);
+  --color-pill-active: var(--erra-color-active);
+  --color-pill-active-ink: var(--erra-color-active-ink);
+  --color-cta-marigold: var(--erra-accent);
+  --radius-xl: var(--erra-control-input-radius);
+  --radius-2xl: var(--erra-layout-card-radius-mobile);
+  --radius-3xl: var(--erra-layout-card-radius-desktop);
+  --radius-erra-pill: var(--erra-control-pill-radius);
+  --spacing-erra-frame: var(--erra-layout-max-width);
+  --spacing-erra-gutter-mobile: var(--erra-layout-gutter-mobile);
+  --spacing-erra-gutter-desktop: var(--erra-layout-gutter-desktop);
+  --spacing-erra-header-mobile: var(--erra-layout-header-mobile);
+  --spacing-erra-header-desktop: var(--erra-layout-header-desktop);
+  --spacing-erra-page-top: var(--erra-layout-page-top);
+  --spacing-erra-section: var(--erra-layout-section-gap);
+  --spacing-erra-heading: var(--erra-layout-heading-gap);
+  --spacing-erra-card-mobile: var(--erra-layout-card-padding-mobile);
+  --spacing-erra-card-desktop: var(--erra-layout-card-padding-desktop);
+  --spacing-erra-kpi: var(--erra-layout-kpi-min-height-desktop);
+  --spacing-erra-dialog: var(--erra-layout-dialog-max-width);
+  --spacing-erra-nav-desktop: var(--erra-navigation-dock-desktop);
+  --spacing-erra-nav-item-desktop: var(--erra-navigation-item-desktop);
+  --spacing-erra-nav-item-mobile: var(--erra-navigation-item-mobile);
+  --spacing-erra-nav-padding-desktop: var(--erra-navigation-dock-padding-desktop);
+  --spacing-erra-nav-padding-mobile: var(--erra-navigation-dock-padding-mobile);
+  --spacing-erra-nav-gap: var(--erra-navigation-item-gap);
+  --spacing-erra-nav-outer-gap: var(--erra-navigation-outer-gap);
+  --spacing-erra-control-desktop: var(--erra-control-height-desktop);
+  --spacing-erra-control-touch: var(--erra-control-height-touch);
+  --spacing-erra-icon: var(--erra-control-icon);
+  --text-erra-heading: var(--erra-typography-heading-size);
+  --text-erra-heading--line-height: var(--erra-typography-heading-line);
+  --text-erra-nav: var(--erra-typography-navigation-size);
+  --text-erra-nav-mobile: var(--erra-typography-navigation-mobile-size);
+  --text-erra-kpi: var(--erra-typography-kpi-desktop-size);
+  --text-erra-kpi-mobile: var(--erra-typography-kpi-mobile-size);
+}
+
+/* Finerra-only financial visualization/status fills and CTA hover shades. */
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-
-  --color-canvas: #F6F7F9;
-  --color-surface: #FFFFFF;
-  --color-elevated: #FFFFFF;
-  --color-subtle: #EEF0F3;
-  --color-border-hairline: #E6E8EC;
-
-  --color-ink-primary: #111111;
-  --color-ink-slate: #1F2937;
-  --color-ink-muted: #6B7280;
-  --color-ink-muted-subtle: #626B79;
-  --color-ink-on-bright: #111111;
-
-  --color-pill-active: #1F2937;
-  --color-pill-active-ink: #FFFFFF;
-
-  --color-cta-marigold: #F5B82E;
   --color-cta-marigold-hover: #E5A91E;
 
   --color-tier-full: #38BDF8;
@@ -41,7 +76,6 @@
 }
 
 :root {
-  color-scheme: light;
   --logo-spine: #1F2937;
   scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
@@ -53,23 +87,7 @@
 }
 
 .dark {
-  color-scheme: dark;
   --logo-spine: #E5E7EB;
-
-  --color-canvas: #0F1115;
-  --color-surface: #171A21;
-  --color-elevated: #1E222B;
-  --color-subtle: #222731;
-  --color-border-hairline: #2A303C;
-
-  --color-ink-primary: #F3F4F6;
-  --color-ink-slate: #F3F4F6;
-  --color-ink-muted: #9CA3AF;
-  --color-ink-muted-subtle: #9CA3AF;
-  --color-ink-on-bright: #111111;
-
-  --color-pill-active: #F3F4F6;
-  --color-pill-active-ink: #111111;
 
   --color-cta-marigold-hover: #F7C44A;
 
@@ -91,15 +109,16 @@
 @layer base {
   html,
   body {
-    font-family: var(--font-sans);
-    background-color: var(--color-canvas);
-    color: var(--color-ink-primary);
+    font-family: var(--erra-typography-family);
+    background-color: var(--erra-color-canvas);
+    color: var(--erra-color-ink);
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
-    font-size: 14px;
+    font-size: var(--erra-typography-body-size);
+    line-height: var(--erra-typography-line-height);
   }
 
   table,
@@ -108,11 +127,6 @@
   time,
   [data-numeric="true"] {
     font-variant-numeric: tabular-nums lining-nums;
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-pill-active);
-    outline-offset: 2px;
   }
 
   button:disabled,
@@ -135,4 +149,21 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Unlayered so utility outline-none cannot erase keyboard focus or input contrast. */
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--erra-control-focus-width) solid var(--erra-color-focus);
+  outline-offset: var(--erra-control-focus-offset);
+}
+
+:where(input, select, textarea).border,
+.border:has(> input:not([type="checkbox"]):not([type="radio"])) {
+  border-color: var(--erra-color-control-border);
+}
+
+@media (width < 60rem) {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    font-size: var(--erra-typography-mobile-input-size);
+  }
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useDialogFocusReturn } from './useDialogFocusReturn';
 import { RotateCcw, X } from 'lucide-react';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { addMonths, isValidISODate, todayISODate } from '../engine/dates';
@@ -28,6 +29,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   item,
   onOpenChange,
 }) => {
+  const dialogFocus = useDialogFocusReturn();
   const { lang, t } = useI18n();
   const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const currencySymbol = getCurrencySymbol(currency);
@@ -235,7 +237,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
+        <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
@@ -273,7 +275,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t.selfDebtModal.itemPlaceholder}
-                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                    className="min-h-erra-control-touch w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-erra-control-desktop"
                   />
                 </div>
 
@@ -284,7 +286,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                   >
                     {t.selfDebtModal.priceLabel}
                   </label>
-                  <div className="flex min-h-[44px] items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate min-[960px]:min-h-[40px]">
+                  <div className="flex min-h-erra-control-touch items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate min-[960px]:min-h-erra-control-desktop">
                     <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                       {currencySymbol}
                     </span>
@@ -318,7 +320,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder={t.selfDebtModal.categoryPlaceholder}
-                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                    className="min-h-erra-control-touch w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate min-[960px]:min-h-erra-control-desktop"
                   />
                 </div>
 
@@ -335,7 +337,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={boughtDate}
                     onChange={(e) => setBoughtDate(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                    className="min-h-erra-control-touch w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-erra-control-desktop"
                   />
                 </div>
 
@@ -352,7 +354,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={refreshDate}
                     onChange={(e) => setRefreshDate(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-[40px]"
+                    className="min-h-erra-control-touch w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate min-[960px]:min-h-erra-control-desktop"
                   />
                 </div>
               </div>
@@ -559,14 +561,14 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-[40px]">
+            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
               {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="self-debt-form"
               disabled={isSaving}
-              className="min-h-[44px] cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 min-[960px]:min-h-[40px]"
+              className="min-h-erra-control-touch cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 min-[960px]:min-h-erra-control-desktop"
             >
               {isSaving
                 ? t.common.saving

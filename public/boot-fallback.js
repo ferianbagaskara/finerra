@@ -6,17 +6,6 @@
   var FINERRA_SCOPED_RE = /^finerra-[a-z0-9-]+-https?:\/\/[^/]+\/finerra\/$/i;
   var FALLBACK_TIMEOUT_MS = 5000;
 
-  try {
-    if (window.localStorage) {
-      var storedTheme = window.localStorage.getItem('finerra-theme');
-      if (storedTheme === 'dark') {
-        document.documentElement.classList.add('dark');
-      }
-    }
-  } catch (err) {
-    // Ignore blocked localStorage.
-  }
-
   function isFinerraStorageKey(key) {
     if (typeof key !== 'string') return false;
     for (var i = 0; i < STORAGE_PREFIXES.length; i += 1) {

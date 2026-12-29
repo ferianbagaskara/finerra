@@ -22,8 +22,10 @@ function createMemoryStorage() {
 function createMockDocument() {
   const classes = new Set<string>();
   const metaAttrs = new Map<string, string>();
+  const rootAttrs = new Map<string, string>();
   const doc: ThemeDocumentLike = {
     documentElement: {
+      setAttribute: (name, value) => { rootAttrs.set(name, value); },
       classList: {
         toggle: (token: string, force?: boolean) => {
           const shouldAdd = force ?? !classes.has(token);
@@ -45,7 +47,7 @@ function createMockDocument() {
       };
     },
   };
-  return { doc, classes, metaAttrs };
+  return { doc, classes, metaAttrs, rootAttrs };
 }
 
 describe('theme helpers', () => {
@@ -80,15 +82,17 @@ describe('theme helpers', () => {
     expect(() => persistTheme('dark', throwingStorage)).not.toThrow();
   });
 
-  it('toggles .dark class and updates theme-color meta tag', () => {
-    const { doc, classes, metaAttrs } = createMockDocument();
+  it('keeps shared data-theme, .dark class and theme-color synchronized', () => {
+    const { doc, classes, metaAttrs, rootAttrs } = createMockDocument();
 
     applyThemeToDocument('dark', doc);
     expect(classes.has('dark')).toBe(true);
+    expect(rootAttrs.get('data-theme')).toBe('dark');
     expect(metaAttrs.get('content')).toBe('#0F1115');
 
     applyThemeToDocument('light', doc);
     expect(classes.has('dark')).toBe(false);
+    expect(rootAttrs.get('data-theme')).toBe('light');
     expect(metaAttrs.get('content')).toBe('#1F2937');
   });
 

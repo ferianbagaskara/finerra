@@ -62,7 +62,7 @@ export const DiskWriteErrorBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => exportJsonBackup()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-3.5 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-[40px]"
+            className="inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-3.5 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
           >
             <Download className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             <span>{t.filePill.downloadBackupJson}</span>
@@ -71,7 +71,7 @@ export const DiskWriteErrorBanner: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void handlePrimary()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-pill-active px-3.5 py-2 text-[12px] font-semibold text-pill-active-ink transition-opacity hover:opacity-90 disabled:opacity-60 min-[960px]:min-h-[40px]"
+            className="inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full bg-pill-active px-3.5 py-2 text-[12px] font-semibold text-pill-active-ink transition-opacity hover:opacity-90 disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
           >
             {needsPermission ? (
               <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />

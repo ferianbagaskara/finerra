@@ -12,6 +12,7 @@ export interface ThemeStorageLike {
 
 export interface ThemeDocumentLike {
   documentElement: {
+    setAttribute: (name: string, value: string) => void;
     classList: {
       toggle: (token: string, force?: boolean) => boolean | void;
     };
@@ -84,26 +85,32 @@ function getDefaultStorage(): ThemeStorageLike | null {
   }
 }
 
+function preferredTheme(): Theme {
+  try {
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export function readStoredTheme(
   storage?: Pick<ThemeStorageLike, 'getItem' | 'removeItem'> | null,
 ): Theme {
   const target = storage === undefined ? getDefaultStorage() : storage;
-  if (!target) return 'light';
+  if (!target) return preferredTheme();
   try {
     const value = target.getItem(THEME_STORAGE_KEY);
     if (value === 'dark') return 'dark';
     if (value === 'light') return 'light';
-    if (value === null) {
-      return 'light';
-    }
+    if (value === null) return preferredTheme();
     try {
       target.removeItem?.(THEME_STORAGE_KEY);
     } catch {
       // Ignore storage removal errors.
     }
-    return 'light';
+    return preferredTheme();
   } catch {
-    return 'light';
+    return preferredTheme();
   }
 }
 
@@ -128,6 +135,7 @@ export function applyThemeToDocument(
     doc === undefined ? (typeof document !== 'undefined' ? document : null) : doc;
   if (!target) return;
   target.documentElement.classList.toggle('dark', theme === 'dark');
+  target.documentElement.setAttribute('data-theme', theme);
   const meta = target.querySelector?.('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute('content', theme === 'dark' ? '#0F1115' : '#1F2937');

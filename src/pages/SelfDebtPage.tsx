@@ -104,7 +104,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
       <div className="flex flex-col gap-3">
         {/* Self-Debt Header */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h1 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-ink-primary">
+          <h1 className="text-erra-heading leading-[var(--erra-typography-heading-line)] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.selfDebt.title}
           </h1>
           <p className="text-[12px] text-ink-muted">{t.comfort.debtExplanation}</p>
@@ -115,13 +115,13 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
           aria-label={t.selfDebt.totalsAria}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[960px]:grid-cols-4"
         >
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">
                 {t.selfDebt.remainingSelfDebt}
               </h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
               <PrivacyValue>
                 {formatCurrency(totals.remainingSelfDebt, currency, lang)}
               </PrivacyValue>
@@ -131,13 +131,13 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">
                 {t.selfDebt.activePurchaseValue}
               </h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
               <PrivacyValue>
                 {formatCurrency(totals.activePurchaseValue, currency, lang)}
               </PrivacyValue>
@@ -145,21 +145,21 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
             <p className="mt-2 text-[12px] text-ink-muted">{t.selfDebt.originalTotalPrice}</p>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.monthlyBurn}</h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
               <PrivacyValue>{formatCurrency(totals.monthlyBurn, currency, lang)}</PrivacyValue>
             </p>
             <p className="mt-2 text-[12px] text-ink-muted">{t.common.thirtyDayEquivalent}</p>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:min-h-[156px] min-[960px]:rounded-3xl min-[960px]:p-5">
+          <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="flex min-h-[20px] items-center">
               <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.dailyBurn}</h2>
             </div>
-            <p className="mt-2.5 text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
+            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums min-[960px]:text-[22px] xl:text-[26px]">
               <PrivacyValue>{formatCurrency(totals.dailyBurn, currency, lang)}</PrivacyValue>
             </p>
             <p className="mt-2 text-[12px] text-ink-muted">{t.selfDebt.linearCountdown}</p>
@@ -168,7 +168,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
       </div>
 
       {/* Toolbar + Ledger */}
-      <section className="rounded-2xl border border-border-hairline bg-surface p-4 min-[960px]:rounded-3xl min-[960px]:p-5">
+      <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
         <div className="flex flex-col gap-3 pb-4 md:flex-row md:items-center md:justify-between">
           <div
             role="group"
@@ -534,7 +534,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                       }));
                     }
                   }}
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-border-hairline bg-elevated px-3 py-2 text-[12px] font-medium text-ink-primary outline-none focus:border-ink-slate"
+                  className="min-h-erra-control-touch min-w-0 flex-1 rounded-xl border border-border-hairline bg-elevated px-3 py-2 text-[12px] font-medium text-ink-primary outline-none focus:border-ink-slate"
                 >
                   <option value="">{t.common.sortDefault}</option>
                   <option value="item">{t.selfDebt.colItem}</option>

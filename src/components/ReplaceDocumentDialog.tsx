@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useDialogFocusReturn } from './useDialogFocusReturn';
 import { AlertTriangle, Check, Download, FileText, X } from 'lucide-react';
 import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { formatFinerraFileError } from '../storage/fileSystem';
 
 export const ReplaceDocumentDialog: React.FC = () => {
+  const dialogFocus = useDialogFocusReturn();
   const { lang, t } = useI18n();
   const pending = useFinerraStore((s) => s.pendingReplacement);
   const confirmPendingReplacement = useFinerraStore((s) => s.confirmPendingReplacement);
@@ -56,7 +58,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
     <Dialog.Root open={true} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
+        <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div className="flex items-start gap-2.5">
               <AlertTriangle
@@ -130,7 +132,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                 type="button"
                 disabled={busy}
                 onClick={handleDownloadBackup}
-                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
+                className="inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
               >
                 {backupDownloaded ? (
                   <Check className="h-4 w-4 text-delta-up" aria-hidden="true" />
@@ -152,7 +154,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() => handleOpenChange(false)}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-[40px]"
+              className="inline-flex min-h-erra-control-touch cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[14px] font-medium text-ink-primary transition-colors hover:bg-subtle disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
             >
               {t.common.cancel}
             </button>
@@ -160,7 +162,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() => void handleConfirm()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-cta-marigold px-5 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-[40px]"
+              className="inline-flex min-h-erra-control-touch cursor-pointer items-center justify-center rounded-full bg-cta-marigold px-5 py-2 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-60 min-[960px]:min-h-erra-control-desktop"
             >
               {busy ? t.replaceDialog.replacing : t.replaceDialog.confirmReplace}
             </button>
