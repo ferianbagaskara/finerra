@@ -364,6 +364,7 @@ export const en = {
     deletedToast: (name: string) => `Deleted ${name}.`,
     deleteFailedToast: 'Could not delete account.',
     invalidSnapDateToast: 'Enter a valid snapshot date.',
+    snapshotDateOccupied: 'A balance is already recorded on this date. Choose another date.',
     invalidSnapBalanceToast: 'Enter a valid snapshot balance.',
     savedSnapToast: 'Saved snapshot.',
     saveSnapFailedToast: 'Could not save snapshot.',

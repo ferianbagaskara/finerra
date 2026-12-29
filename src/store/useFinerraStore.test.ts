@@ -369,6 +369,29 @@ describe('useFinerraStore', () => {
     expect(mock.createWritable).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects a stale queued historical editor and an occupied-date move without rewriting history', async () => {
+    const original = makeTestData();
+    original.snapshots.push({ id: 's-2', accountId: 'acc-1', date: '2026-12-15', balance: 200.12345, note: 'Keep precision' });
+    const mock = createMockHandle(original);
+    const store = createFinerraStore({
+      kv: createMemoryKvStore(),
+      host: { showOpenFilePicker: async () => [mock.handle] },
+    });
+    await store.getState().openLocalFile();
+    const expected = store.getState().data;
+    await expect(store.getState().updateSnapshot('s-2', { date: '2026-12-22' }, expected)).rejects.toThrow('already recorded');
+    expect(mock.createWritable).not.toHaveBeenCalled();
+    expect(mock.getDiskData()).toEqual(original);
+    const first = store.getState().updateSnapshot('s-1', { balance: 12345 });
+    const stale = store.getState().updateSnapshot('s-2', { balance: 1 }, expected);
+    const rejected = expect(stale).rejects.toThrow('Data changed before the snapshot could be saved');
+    await first;
+    await rejected;
+    expect(mock.getDiskData().snapshots).toEqual([{ ...original.snapshots[0], balance: 12345 }, original.snapshots[1]]);
+    expect(mock.getDiskData().meta.revision).toBe(original.meta.revision + 1);
+    expect(mock.createWritable).toHaveBeenCalledTimes(1);
+  });
+
   it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in a verified file', async () => {
     let clockTick = 0;
     const kv = createMemoryKvStore();

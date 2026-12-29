@@ -366,6 +366,7 @@ export const id: TranslationDict = {
     deletedToast: (name: string) => `${name} dihapus.`,
     deleteFailedToast: 'Gagal menghapus rekening.',
     invalidSnapDateToast: 'Masukkan tanggal catatan yang valid.',
+    snapshotDateOccupied: 'Saldo sudah tercatat pada tanggal ini. Pilih tanggal lain.',
     invalidSnapBalanceToast: 'Masukkan saldo catatan yang valid.',
     savedSnapToast: 'Catatan saldo disimpan.',
     saveSnapFailedToast: 'Gagal menyimpan catatan saldo.',

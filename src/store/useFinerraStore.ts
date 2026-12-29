@@ -408,6 +408,7 @@ export interface FinerraStoreState {
   updateSnapshot: (
     snapshotId: string,
     patch: UpdateSnapshotInput,
+    expectedData?: FinerraData,
   ) => Promise<Snapshot>;
   deleteSnapshot: (snapshotId: string) => Promise<void>;
   createSelfDebtItem: (input: CreateSelfDebtInput) => Promise<SelfDebtItem>;
@@ -1980,8 +1981,13 @@ export function createFinerraStore(
         });
       },
 
-      updateSnapshot: async (snapshotId, patch) => {
+      updateSnapshot: async (snapshotId, patch, expectedData) => {
         return commitMutation((current) => {
+          // A historical editor can be stale even when its Save was queued
+          // before another same-session mutation finished.
+          if (expectedData !== undefined && current !== expectedData) {
+            throw new Error('Data changed before the snapshot could be saved. Reopen the form.');
+          }
           const idx = current.snapshots.findIndex((s) => s.id === snapshotId);
           if (idx < 0) {
             throw new Error(`Snapshot "${snapshotId}" not found.`);
@@ -2003,18 +2009,15 @@ export function createFinerraStore(
             delete updated.notes;
           }
 
-          // Deduplicate if changing date collides with an existing (accountId, date) snapshot
-          const nextSnapshots = current.snapshots.filter(
-            (s, i) =>
-              i === idx ||
-              !(s.accountId === updated.accountId && s.date === updated.date),
-          );
-          const updatedIdx = nextSnapshots.findIndex(
-            (s) => s.id === snapshotId,
-          );
-          if (updatedIdx >= 0) {
-            nextSnapshots[updatedIdx] = updated;
+          // An inline date move must not silently delete an already-recorded
+          // observation. Same-date balance upserts have their separate explicit path.
+          if (updated.date !== existing.date && current.snapshots.some(
+            (s, i) => i !== idx && s.accountId === updated.accountId && s.date === updated.date,
+          )) {
+            throw new Error('A balance is already recorded for this account on that date.');
           }
+          const nextSnapshots = current.snapshots.slice();
+          nextSnapshots[idx] = updated;
 
           return {
             nextData: {

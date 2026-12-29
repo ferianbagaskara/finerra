@@ -1,8 +1,9 @@
 # Erra CI contract v1
 
 Finerra, Gimerra and Filmerra use the same release rules, not the same business logic.
-This document describes `.github/workflows/ci.yml`. It does not change repository
-settings or make a check required by itself.
+This document describes `.github/workflows/ci.yml`. All three apps use the
+existing stable job name `verify`. The owner manages and verifies main branch
+protection in repository settings; the workflow itself cannot enforce merging.
 
 ## What runs
 
@@ -47,9 +48,9 @@ builds a deliberately different baseline under `.local`, not another deployment.
 
 | App | `verify:ci` preserves |
 | --- | --- |
-| Finerra | Offline `check:erra` exact token pin; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption, border roles, changed-only balance updates) |
-| Gimerra | Typecheck; ESLint; unit tests; JSON fixture; anti-slop; build; all `test:browser` suites (original, AI resume, UX, file-only) |
-| Filmerra | Existing `verify` (typecheck, ESLint, unit, JSON fixtures, anti-slop, build), then all 14 `check:shell` scripts, including migration/upgrade and file safety |
+| Finerra | Offline `check:erra` exact token pin and `check:release` version/lock/changelog; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption, border roles, changed-only balance updates, inline snapshot integrity, independent-profile portability, large-fixture correctness smoke) |
+| Gimerra | Typecheck; ESLint; unit tests; JSON fixture; anti-slop; build; all app-specific `test:browser` suites, including AI resume, UX, file-only and inline editing |
+| Filmerra | Existing `verify` (typecheck, ESLint, unit, JSON fixtures, anti-slop, build), then all app-specific `check:shell` scripts, including migration/upgrade, inline editing and file safety |
 
 No existing test or safety assertion is removed. Run narrower existing commands
 while developing, then run the complete gate before asking to merge.
@@ -89,11 +90,12 @@ rerun the original current-main push run; do not use a branch/manual run to depl
 Artifacts expire after one day. Before expiry a failed deployment can be rerun on
 its own; after expiry rerun **all jobs** to regenerate and reverify the artifact.
 
-## Maintainer: enable merge protection after the first green PR
+## Maintainer: configure and verify merge protection
 
-1. Publish this CI PR and wait for **CI / verify** to pass. Inspect the expanded
+1. For each PR, wait for **CI / verify** to pass. Inspect the expanded
    steps, including Chromium checks; `deploy` should be skipped on the PR.
-2. In repository Settings, create/update a branch ruleset or protection for `main`:
+2. The owner checks the existing ruleset or protection for `main` in Settings,
+   and creates/updates it only if needed:
    require a pull request and status checks before merging; select **`verify`**
    from GitHub Actions (displayed under workflow **CI**). Use the actual green check
    shown by GitHub rather than typing an assumed combined workflow/job name.
@@ -107,7 +109,10 @@ its own; after expiry rerun **all jobs** to regenerate and reverify the artifact
    existing Pages URL. Do not change Pages source, environment or secrets here.
 
 Until these settings are applied, CI reports failures but cannot prevent a maintainer
-from pushing/merging directly. This change intentionally does not apply protection,
-merge a PR, or change live Pages settings.
+from pushing/merging directly. Verify the actual settings periodically; this document intentionally does not
+change branch protection, merge a PR, or change live Pages settings.
+See [RELEASE.md](RELEASE.md) and [RELIABILITY.md](RELIABILITY.md) for release
+and physical-device checks. The large fixture is a correctness smoke, not a
+flaky timing budget; `npm run benchmark:local` is optional diagnostics.
 
 Reference: [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
