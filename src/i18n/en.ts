@@ -1,6 +1,20 @@
 export const en = {
+  fileOnly: {
+    "recoveryTitle": "Recovery copy",
+    "recoveryHelp": "This copy is not saved to your local file. Editing is paused. Save it to a new file, or download the recovery JSON and open it in a supported browser.",
+    "downloadRecovery": "Download recovery JSON",
+    "saveRecovery": "Save recovery to new file",
+    "savedFile": "Saved to file",
+    "unsupported": "This browser cannot edit local files directly. Use a supported desktop browser such as Chrome or Edge to create or edit a file. The demo and recovery downloads still work.",
+    "syncHelp": "Finerra does not sync devices. Use the same file in a synced folder and wait for that service to finish syncing, or transfer the latest JSON yourself.",
+    "fileHelp": "Choose a local JSON file. Changes are saved directly to that file; no editable browser copy is created.",
+    "olderCopies": "Older recovery copies",
+    "reconnect": "Reconnect file",
+    "reload": "Reopen file from disk",
+    "downloadStarted": "Download started. Check your Downloads folder; your recovery is still retained."
+},
   comfort: {
-    demoNeedsBackup: 'Save or download a backup of your current changes before trying the demo. Resume your file and use its file menu to save; your temporary copy cannot survive a refresh.', linkedFilePending: 'Browser copy saved. Your linked file still needs saving; save to file or download a backup.', saveToFile: 'Save to file',
+    demoNeedsBackup: 'Save or download a backup of your current changes before trying the demo. Resume your file and use its file menu to save; your temporary copy cannot survive a refresh.', linkedFilePending: 'Unsaved changes. Save to a new local file or download recovery JSON.', saveToFile: 'Save to file',
     confirmDateChange: 'Load a different date and discard the unsaved values in this form?', loadDate: 'Load date', keepEditing: 'Keep editing',
     tryDemo: 'Try demo', demoTitle: 'Read-only demo', exitDemo: 'Exit demo',
     demoDescription: 'Sample data only. Browse all four pages. Your files and browser copy are untouched; editing and saving are unavailable here.',
@@ -448,7 +462,7 @@ export const en = {
   },
   filePill: {
     saved: 'Saved',
-    savedToDisk: 'Saved to disk',
+    savedToDisk: 'Saved to file',
     localDraft: 'Local draft',
     saving: 'Saving…',
     unsavedChanges: 'Unsaved changes',

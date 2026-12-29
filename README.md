@@ -15,8 +15,8 @@ Finerra is a private personal finance tracker for your wealth and cash-purchase 
 
 ### 1. Try it first
 1. Open [https://ferianbagaskara.github.io/finerra/](https://ferianbagaskara.github.io/finerra/).
-2. Click **Try demo** on the welcome or Close / Switch screen. Explore all four pages with clearly labelled, read-only sample data. Your existing file and browser copy are not opened or changed by the preview.
-3. If your changes are only in temporary memory, save or download a backup first; demo entry stays blocked until they are safe. Click **Exit demo** to return. Refreshing the demo stays in the preview for that tab. Editing, importing, saving, and backups are intentionally unavailable in the demo.
+2. Click **Try demo** on the welcome or Close / Switch screen. Explore all four pages with clearly labelled, read-only sample data. Your existing file and emergency recovery copies are not opened or changed by the preview.
+3. If your changes are only in temporary memory, save them to a new file first; demo entry stays blocked while changes remain only in memory. A recovery download does not claim that the original file was saved. Click **Exit demo** to return. Refreshing the demo stays in the preview for that tab. Editing, importing, saving, and backups are intentionally unavailable in the demo.
 
 For a fully editable trial, **Download example data to test-drive** remains available. Open the downloaded `example-finance-data.json` as a separate file using the normal safe switching flow. If the browser blocks the demo's session marker, use this download instead.
 
@@ -25,26 +25,27 @@ For a fully editable trial, **Download example data to test-drive** remains avai
 2. Every change saves straight to that file automatically (with raw baseline verification before saving and readback verification after).
 3. When you refresh or return later, Finerra resumes your last tab automatically if browser permission is still granted; otherwise click **Continue with this file** to reconnect.
 
-### 3. Use on Phone, Tablet, Safari, or Firefox
-1. Create a new file or open an existing `finance-data.json` to work locally in your browser.
-2. Refreshing safely reopens your valid browser working copy and last tab automatically.
-3. When you want to back up or switch devices, export an updated `finance-data.json` from the file menu.
+### 3. Browsers without direct file editing
+Phone/tablet browsers, Safari and Firefox may not support the required file picker and direct-write APIs. When those APIs are unavailable, Finerra disables **Create new file** and **Open existing file**. Use a supported desktop browser to edit. **Try demo** and recovery downloads remain available; there is no editable browser-only mode.
+
+### 4. Recover an older browser copy
+An existing browser draft appears as **Recovery copy**, even if an older version called it saved. It does not update your local file. Choose **Save recovery to new file** in a supported browser, or **Download recovery JSON**, transfer that JSON, and open it as a local file. Save As refuses a nonempty target. Downloading never marks the original file saved or deletes recovery. **Older recovery copies** retains earlier raw originals and previous recovery records.
 
 ### Quick Tips
 - **Read the Overview correctly:** Total wealth uses your latest recorded balances, not live bank balances. The latest record date and this-month coverage show how current the data is. Monthly growth means balance change since the preceding month-end, not income or investment returns; missing history stays unavailable.
 - **Account details:** Start with name, liquidity tier, and initial balance. Each tier has an example. Category and applicable maturity date sit under **Optional details**; populated details open automatically. Detailed past balances are under **Balance history**.
-- **Keep a separate backup:** “Saved in browser” is not a downloaded file. Browser data can be cleared. If you see “Not saved in browser”, keep the tab open and download a backup before leaving.
+- **Keep a separate backup:** “Saved to file” means the exact disk bytes were verified. If a file write fails or permission is lost, editing pauses. Keep the tab open, reconnect if offered, or save/download the recovery. Browser recovery is emergency-only, not another editing location.
 - **Hide amounts:** Press `Shift + H` on desktop (or use the eye button) to blur all numbers when someone is nearby.
 - **Fast balance updates:** Press `U` to select accounts and update their balances together. Last-recorded dates and monthly review suggestions help you choose. Only selected accounts with changed balances or notes are saved; unchanged values do not create new records. Changing the date reloads that date’s values after confirmation if you have edits.
-- **Quick save & switching:** Click the **File Status** pill in the header to check save status (`Saved to disk`, `Saved in browser`, `Not saved in browser`, `Reconnect`, or `Save error`), download a backup, open **Data & CSV exports**, or **Close / Switch file** (with one-click **Resume current file**). Press `Ctrl + S` (`Cmd + S` on Mac) anytime.
+- **Quick save & switching:** Click the **File Status** pill in the header to check save status (`Saved to file`, `Saving…`, or a recovery/reconnect notice), download a backup, open **Data & CSV exports**, or **Close / Switch file** (without disconnecting or deleting your file). Press `Ctrl + S` (`Cmd + S` on Mac) anytime.
 - **Settings (gear button):** Switch between Light and Dark mode, toggle **English** and **Bahasa Indonesia** (with matching number and date formats), and choose your file currency (`IDR`, `USD`, `SGD`, `EUR`, `MYR`, `GBP`, `AUD`, or `JPY`). Changing the currency changes the label stored in this file, not the values. It does not convert exchange rates: 100 stays 100. All figures display with 2 decimal places.
-- **Sync across devices:** Save your `finance-data.json` inside your own synced folder, such as Google Drive, OneDrive, iCloud, or Syncthing.
+- **Use another device:** Finerra does not sync devices. Use the same local file in a synced folder and wait for the external sync service to finish before switching devices. Alternatively transfer the latest JSON yourself. An older downloaded file remains an older copy.
 
 ## Privacy & Your Data
 
 Finerra has no server, no login, and no tracking. It works offline with strict browser security (`connect-src 'none'`, `font-src 'self'`, `script-src 'self'`) and never sends your file over the internet.
 
-When replacing a file with unsaved changes, Finerra validates the incoming file first (rejecting malformed JSON, duplicate keys, duplicate IDs, or broken account references), shows a preview confirmation dialog, lets you download a backup first, and keeps a previous copy in browser recovery storage. Creating a new file refuses nonempty targets so existing files are never accidentally overwritten. Legacy FINANS browser copies can be imported non-destructively without touching the original database.
+When replacing a file with unsaved changes, Finerra validates the incoming file first (rejecting malformed JSON, duplicate keys, duplicate IDs, or broken account references), shows a preview confirmation dialog, lets you download a backup first, and retains the raw original in recovery storage without replacing an older recovery slot. Creating a new file refuses nonempty targets so existing files are never accidentally overwritten. Legacy FINANS copies are recovery-only: download their original JSON, then open the downloaded file in a supported browser. The legacy database remains untouched.
 
 Your numbers stay inside your own `finance-data.json` file, which you can back up, move, or open anytime. You can also export your accounts and self-debt records to CSV files whenever you want.
 

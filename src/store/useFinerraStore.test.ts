@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FinerraData } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
 import { SyncConflictError } from '../storage/conflictGuard';
+import { createEmptyFinanceData } from '../engine/schema';
+import {
+  FALLBACK_WORKING_COPY_KEY,
+  PREVIOUS_WORKING_COPY_KEY,
+} from '../storage/fallback';
+import { RECOVERY_ARCHIVE_KEY, retireRecoveryCopy } from '../storage/recovery';
 import {
   savePersistedFileHandle,
   savePersistedFileHandleMeta,
@@ -13,18 +19,31 @@ import { markFallbackDirty } from '../storage/fallback';
 import { createMemoryKvStore } from '../storage/kv';
 import { createFinerraStore } from './useFinerraStore';
 
-function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinerraData {
+function makeTestData(
+  revision = 1,
+  updatedAt = '2026-12-22T09:00:00.000Z',
+): FinerraData {
   return {
     schemaVersion: 1,
     meta: { revision, updatedAt, currency: 'IDR' },
     accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
-    snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 15_000_000 }],
+    snapshots: [
+      {
+        id: 's-1',
+        accountId: 'acc-1',
+        date: '2026-12-22',
+        balance: 15_000_000,
+      },
+    ],
     selfDebtItems: [],
   };
 }
 
-function createMockHandle(initial: FinerraData, permission: FilePermissionState = 'granted') {
-  let content = JSON.stringify(initial, null, 2);
+function createMockHandle(
+  initial: FinerraData | null,
+  permission: FilePermissionState = 'granted',
+) {
+  let content = initial === null ? '' : JSON.stringify(initial, null, 2);
   let lastModified = 1_700_000_000_000;
   let perm: FilePermissionState = permission;
 
@@ -68,6 +87,10 @@ function createMockHandle(initial: FinerraData, permission: FilePermissionState 
       content = JSON.stringify(next, null, 2);
       lastModified += 5_000;
     },
+    setRaw: (raw: string) => {
+      content = raw;
+    },
+    getRaw: () => content,
     setPermission: (next: FilePermissionState) => {
       perm = next;
     },
@@ -102,7 +125,10 @@ describe('useFinerraStore', () => {
 
   it('never auto-loads sample data and exposes recent file metadata without bypassing the gate', async () => {
     const emptyKv = createMemoryKvStore();
-    const freshStore = createFinerraStore({ kv: emptyKv, today: () => '2026-12-22' });
+    const freshStore = createFinerraStore({
+      kv: emptyKv,
+      today: () => '2026-12-22',
+    });
     await freshStore.getState().hydrateStorage();
     expect(freshStore.getState().isHydrated).toBe(true);
     expect(freshStore.getState().isDocumentOpen).toBe(false);
@@ -131,32 +157,18 @@ describe('useFinerraStore', () => {
       today: () => '2026-12-22',
     });
     await fallbackStore.getState().hydrateStorage();
-    // Safe refresh resumes valid browser working copy and last selected tab
-    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
-    expect(fallbackStore.getState().isSwitchingDocument).toBe(false);
-    expect(fallbackStore.getState().activeTab).toBe('insights');
-    expect(fallbackStore.getState().recentFile).toEqual({
-      source: 'fallback_copy',
-      fileName: 'tablet.json',
-      lastOpenedAt: '2026-12-22T11:00:00.000Z',
-      isDirty: true,
-    });
-    expect(fallbackStore.getState().isDirty).toBe(true);
-    expect(fallbackStore.getState().data.meta.revision).toBe(4);
-
-    // Close / Switch retains data and resumeCurrentDocument returns without writes
-    fallbackStore.getState().closeActiveDocument();
+    // Old browser drafts are recovery-only, without edits or normal resume.
     expect(fallbackStore.getState().isDocumentOpen).toBe(false);
-    expect(fallbackStore.getState().isSwitchingDocument).toBe(true);
-    expect(fallbackStore.getState().recentFile?.fileName).toBe('tablet.json');
+    expect(fallbackStore.getState().activeTab).toBe('insights');
+    expect(fallbackStore.getState().data.meta.revision).toBe(4);
     fallbackStore.getState().resumeCurrentDocument();
-    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
-    expect(fallbackStore.getState().isSwitchingDocument).toBe(false);
-
-    fallbackStore.getState().closeActiveDocument();
-    const continuedFallback = await fallbackStore.getState().continueWithRecentFile();
-    expect(continuedFallback).toBe(true);
-    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
+    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    await expect(
+      fallbackStore.getState().continueWithRecentFile(),
+    ).rejects.toThrow(/recovery/i);
+    await expect(fallbackStore.getState().setCurrency('USD')).rejects.toThrow(
+      /paused/i,
+    );
 
     // Granted persisted handle auto-resumes with zero writes on boot
     const grantedKv = createMemoryKvStore();
@@ -164,7 +176,10 @@ describe('useFinerraStore', () => {
     const grantedMock = createMockHandle(grantedData, 'granted');
     await savePersistedFileHandle(grantedMock.handle, grantedKv);
     await savePersistedFileHandleMeta(
-      { fileName: 'finance-data.json', lastOpenedAt: '2026-12-22T09:00:00.000Z' },
+      {
+        fileName: 'finance-data.json',
+        lastOpenedAt: '2026-12-22T09:00:00.000Z',
+      },
       grantedKv,
     );
     const grantedHost: FilePickerHost = {
@@ -185,7 +200,9 @@ describe('useFinerraStore', () => {
     expect(grantedStore.getState().isDocumentOpen).toBe(true);
     expect(grantedStore.getState().activeTab).toBe('wealth');
     expect(grantedStore.getState().data.meta.revision).toBe(9);
-    expect(grantedStore.getState().lastSyncedRaw).toBe(JSON.stringify(grantedData, null, 2));
+    expect(grantedStore.getState().lastSyncedRaw).toBe(
+      JSON.stringify(grantedData, null, 2),
+    );
     expect(grantedMock.createWritable).not.toHaveBeenCalled();
 
     const fsKv = createMemoryKvStore();
@@ -193,7 +210,10 @@ describe('useFinerraStore', () => {
     const mockHandle = createMockHandle(diskData, 'prompt');
     await savePersistedFileHandle(mockHandle.handle, fsKv);
     await savePersistedFileHandleMeta(
-      { fileName: 'finance-data.json', lastOpenedAt: '2026-12-22T08:00:00.000Z' },
+      {
+        fileName: 'finance-data.json',
+        lastOpenedAt: '2026-12-22T08:00:00.000Z',
+      },
       fsKv,
     );
 
@@ -201,7 +221,11 @@ describe('useFinerraStore', () => {
       showOpenFilePicker: vi.fn(async () => [mockHandle.handle]),
       showSaveFilePicker: vi.fn(async () => mockHandle.handle),
     };
-    const fsStore = createFinerraStore({ kv: fsKv, host, today: () => '2026-12-22' });
+    const fsStore = createFinerraStore({
+      kv: fsKv,
+      host,
+      today: () => '2026-12-22',
+    });
     await fsStore.getState().hydrateStorage();
     expect(fsStore.getState().storageMode).toBe('file_system');
     expect(fsStore.getState().fileConnectionStatus).toBe('needs_permission');
@@ -224,7 +248,7 @@ describe('useFinerraStore', () => {
     expect(fsStore.getState().recentFile?.source).toBe('file_handle');
   });
 
-  it('creates empty files cleanly in both file system and fallback modes and validates drops', async () => {
+  it('creates files through the native picker and rejects unsupported fallback creation', async () => {
     const fsKv = createMemoryKvStore();
     const initialMock = createMockHandle(makeTestData(), 'granted');
     let emptyContent = '';
@@ -267,13 +291,19 @@ describe('useFinerraStore', () => {
       nowIso: () => '2026-12-22T12:00:00.000Z',
     });
 
-    const createdFs = await fsStore.getState().createNewFile('finance-data.json');
+    const createdFs = await fsStore
+      .getState()
+      .createNewFile('finance-data.json');
     expect(createdFs).toBe(true);
     expect(fsStore.getState().isDocumentOpen).toBe(true);
     expect(fsStore.getState().isDirty).toBe(false);
     expect(JSON.parse(emptyContent)).toEqual({
       schemaVersion: 1,
-      meta: { revision: 1, updatedAt: '2026-12-22T12:00:00.000Z', currency: 'IDR' },
+      meta: {
+        revision: 1,
+        updatedAt: '2026-12-22T12:00:00.000Z',
+        currency: 'IDR',
+      },
       accounts: [],
       snapshots: [],
       selfDebtItems: [],
@@ -284,18 +314,20 @@ describe('useFinerraStore', () => {
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T12:30:00.000Z',
     });
-    const createdFallback = await fallbackStore.getState().createNewFile();
-    expect(createdFallback).toBe(true);
-    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
-    expect(fallbackStore.getState().isDirty).toBe(true);
-    expect(fallbackStore.getState().data.accounts).toEqual([]);
+    await expect(fallbackStore.getState().createNewFile()).rejects.toThrow(
+      /not supported/i,
+    );
+    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    expect(fallbackStore.getState().isDirty).toBe(false);
 
     // Reject invalid dropped file without opening the gate
     const gatedStore = createFinerraStore({
       kv: createMemoryKvStore(),
       today: () => '2026-12-22',
     });
-    const badFile = new File(['{broken'], 'bad.json', { type: 'application/json' });
+    const badFile = new File(['{broken'], 'bad.json', {
+      type: 'application/json',
+    });
     await expect(
       gatedStore.getState().openDroppedFile({ kind: 'file', file: badFile }),
     ).rejects.toThrow();
@@ -318,12 +350,19 @@ describe('useFinerraStore', () => {
     expect(dropStore.getState().data.meta.revision).toBe(3);
   });
 
-  it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in fallback mode', async () => {
+  it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in a verified file', async () => {
     let clockTick = 0;
     const kv = createMemoryKvStore();
     const downloads: string[] = [];
+    const mock = createMockHandle(
+      createEmptyFinanceData('2026-12-22T12:00:00.000Z'),
+    );
     const store = createFinerraStore({
       kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
       today: () => '2026-12-22',
       nowIso: () => {
         clockTick += 1;
@@ -332,7 +371,7 @@ describe('useFinerraStore', () => {
       downloadTrigger: (_blob, filename) => downloads.push(filename),
     });
 
-    await store.getState().hydrateStorage();
+    await store.getState().openLocalFile();
 
     // Account create with initial balance
     const acc = await store.getState().createAccount({
@@ -343,11 +382,16 @@ describe('useFinerraStore', () => {
       initialBalance: 10_000_000,
     });
     expect(acc.id).toBe('acc-test');
-    expect(store.getState().isDirty).toBe(true);
+    expect(store.getState().isDirty).toBe(false);
     expect(
-      store.getState().data.snapshots.some(
-        (s) => s.accountId === 'acc-test' && s.date === '2026-12-22' && s.balance === 10_000_000,
-      ),
+      store
+        .getState()
+        .data.snapshots.some(
+          (s) =>
+            s.accountId === 'acc-test' &&
+            s.date === '2026-12-22' &&
+            s.balance === 10_000_000,
+        ),
     ).toBe(true);
 
     // Same-day bulk update replaces snapshot instead of duplicating
@@ -355,12 +399,16 @@ describe('useFinerraStore', () => {
     await store.getState().bulkUpdateBalances([]);
     expect(store.getState().data.meta.revision).toBe(revBeforeNoop);
 
-    await store.getState().bulkUpdateBalances([
-      { accountId: 'acc-test', balance: 12_500_000, note: 'Payday' },
-    ]);
+    await store
+      .getState()
+      .bulkUpdateBalances([
+        { accountId: 'acc-test', balance: 12_500_000, note: 'Payday' },
+      ]);
     const sameDaySnaps = store
       .getState()
-      .data.snapshots.filter((s) => s.accountId === 'acc-test' && s.date === '2026-12-22');
+      .data.snapshots.filter(
+        (s) => s.accountId === 'acc-test' && s.date === '2026-12-22',
+      );
     expect(sameDaySnaps).toHaveLength(1);
     expect(sameDaySnaps[0]?.balance).toBe(12_500_000);
 
@@ -383,10 +431,12 @@ describe('useFinerraStore', () => {
 
     // Hard delete account cascades snapshots
     await store.getState().deleteAccount('acc-test');
-    expect(store.getState().data.accounts.some((a) => a.id === 'acc-test')).toBe(false);
-    expect(store.getState().data.snapshots.some((s) => s.accountId === 'acc-test')).toBe(
-      false,
-    );
+    expect(
+      store.getState().data.accounts.some((a) => a.id === 'acc-test'),
+    ).toBe(false);
+    expect(
+      store.getState().data.snapshots.some((s) => s.accountId === 'acc-test'),
+    ).toBe(false);
 
     // Self-debt create, edit, close early, reopen, delete
     const sd = await store.getState().createSelfDebtItem({
@@ -416,12 +466,15 @@ describe('useFinerraStore', () => {
     expect('resalePrice' in reopened).toBe(false);
 
     await store.getState().deleteSelfDebtItem('sd-test');
-    expect(store.getState().data.selfDebtItems.some((i) => i.id === 'sd-test')).toBe(false);
+    expect(
+      store.getState().data.selfDebtItems.some((i) => i.id === 'sd-test'),
+    ).toBe(false);
 
     // Export fallback clears dirty state
     await store.getState().exportFallbackJson('finance-data.json');
     expect(store.getState().isDirty).toBe(false);
-    expect(downloads).toEqual(['finance-data.json']);
+    expect(downloads).toEqual(['recovery-finance-data.json']);
+    expect(mock.getDiskData()).toEqual(store.getState().data);
   });
 
   it('detects window-focus external changes and handles SyncConflictError recovery', async () => {
@@ -463,30 +516,21 @@ describe('useFinerraStore', () => {
     expect(focusRes.status).toBe('external_change');
     expect(store.getState().newerDiskFile?.diskMeta.revision).toBe(5);
 
-    // Attempting to save triggers SyncConflictError and populates conflict state
+    // Known conflict blocks before any mutation; no blind force overwrite.
     await expect(
       store.getState().createAccount({
         id: 'acc-conflict',
         name: 'Conflict Account',
         tier: 'full_liquid',
       }),
-    ).rejects.toThrow(SyncConflictError);
-
-    expect(store.getState().conflict?.diskMeta.revision).toBe(5);
-    expect(store.getState().isDirty).toBe(true);
-    // Disk remains untouched at revision 5
+    ).rejects.toThrow(/paused/i);
+    expect(store.getState().data).toEqual(initial);
     expect(mock.getDiskData().meta.revision).toBe(5);
-
-    // Download local backup before deciding
+    await expect(store.getState().overwriteDiskWithLocal()).rejects.toThrow(
+      /disabled/i,
+    );
     store.getState().downloadConflictLocalBackup();
     expect(downloaded[0]).toBe('finance-data-local-backup-2026-12-22.json');
-
-    // Force overwrite writes revision 6 and clears conflict
-    await store.getState().overwriteDiskWithLocal();
-    expect(store.getState().conflict).toBeNull();
-    expect(store.getState().isDirty).toBe(false);
-    expect(mock.getDiskData().meta.revision).toBe(6);
-    expect(mock.getDiskData().accounts.some((a) => a.id === 'acc-conflict')).toBe(true);
 
     // Reload from disk adopts external revision 9
     const rev9: FinerraData = {
@@ -505,7 +549,10 @@ describe('useFinerraStore', () => {
 
   it('surfaces newly created accounts immediately in Wealth summary, Overview top-3, and persists to disk', async () => {
     const kv = createMemoryKvStore();
-    const mock = createMockHandle(makeTestData(1, '2026-12-22T09:00:00.000Z'), 'granted');
+    const mock = createMockHandle(
+      makeTestData(1, '2026-12-22T09:00:00.000Z'),
+      'granted',
+    );
     const host: FilePickerHost = {
       showOpenFilePicker: vi.fn(async () => [mock.handle]),
       showSaveFilePicker: vi.fn(async () => mock.handle),
@@ -537,8 +584,12 @@ describe('useFinerraStore', () => {
 
     const { accounts, snapshots } = store.getState().data;
     const summary = computeWealthSummary(accounts, snapshots, '2026-12-22');
-    const fullLiquidIds = summary.byTier.full_liquid.accounts.map((v) => v.account.id);
-    const overviewTopIds = summary.byTier.full_liquid.topAccounts.map((v) => v.account.id);
+    const fullLiquidIds = summary.byTier.full_liquid.accounts.map(
+      (v) => v.account.id,
+    );
+    const overviewTopIds = summary.byTier.full_liquid.topAccounts.map(
+      (v) => v.account.id,
+    );
 
     // Both appear immediately in Wealth tier list (and BulkUpdateDrawer)
     expect(fullLiquidIds).toContain('acc-new-funded');
@@ -562,8 +613,13 @@ describe('useFinerraStore', () => {
 
   it('supports creating files with a chosen currency and changing meta.currency without altering raw numbers', async () => {
     const kv = createMemoryKvStore();
+    const mock = createMockHandle(null);
     const store = createFinerraStore({
       kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T14:00:00.000Z',
     });
@@ -594,7 +650,7 @@ describe('useFinerraStore', () => {
     expect(store.getState().data.meta.revision).toBe(revBeforeSame + 1);
     expect(store.getState().data.snapshots[0]?.balance).toBe(1250.5);
     expect(store.getState().data.selfDebtItems[0]?.purchasePrice).toBe(899.99);
-    expect(store.getState().isDirty).toBe(true);
+    expect(store.getState().isDirty).toBe(false);
   });
 
   it('quickSave shows a quiet saved toast when connected and downloads JSON when in dirty fallback mode', async () => {
@@ -622,31 +678,25 @@ describe('useFinerraStore', () => {
 
     expect(await connectedStore.getState().quickSave()).toBe(true);
     expect(downloadTrigger).not.toHaveBeenCalled();
-    expect(connectedStore.getState().toasts[0]?.message).toBe('Saved to finance-data.json');
+    expect(connectedStore.getState().toasts[0]?.message).toBe(
+      'Saved to finance-data.json',
+    );
 
-    // Fallback dirty mode triggers JSON download and resets isDirty
+    // Downloading recovery does not clear dirty status or pretend to save a file.
+    const rescueKv = createMemoryKvStore();
+    await markFallbackDirty(makeTestData(), { kv: rescueKv });
     const fallbackDownload = vi.fn();
-    const fallbackStore = createFinerraStore({
-      kv: createMemoryKvStore(),
-      today: () => '2026-12-22',
-      nowIso: () => '2026-12-22T15:00:00.000Z',
+    const recovery = createFinerraStore({
+      kv: rescueKv,
       downloadTrigger: fallbackDownload,
     });
-
-    await fallbackStore.getState().createNewFile('finance-data.json', 'IDR');
-    await fallbackStore.getState().createAccount({
-      id: 'acc-fb',
-      name: 'Cash',
-      tier: 'full_liquid',
-      initialBalance: 1000,
-    });
-    expect(fallbackStore.getState().isDirty).toBe(true);
-    fallbackStore.getState().clearToasts();
-
-    expect(await fallbackStore.getState().quickSave()).toBe(true);
+    await recovery.getState().hydrateStorage();
+    expect(await recovery.getState().quickSave()).toBe(false);
+    expect(fallbackDownload).not.toHaveBeenCalled();
+    await recovery.getState().exportFallbackJson();
     expect(fallbackDownload).toHaveBeenCalledTimes(1);
-    expect(fallbackStore.getState().isDirty).toBe(false);
-    expect(fallbackStore.getState().toasts[0]?.message).toBe('Saved to finance-data.json');
+    expect(recovery.getState().isDirty).toBe(true);
+    expect(recovery.getState().isDocumentOpen).toBe(false);
   });
 
   it('preserves dirty working copy in IndexedDB on failed disk write and recovers via retryDiskSave', async () => {
@@ -708,7 +758,9 @@ describe('useFinerraStore', () => {
 
     expect(store.getState().isDirty).toBe(true);
     expect(store.getState().diskWriteError).toBe('Disk I/O failure');
-    expect(store.getState().data.accounts.some((a) => a.id === 'acc-retry')).toBe(true);
+    expect(
+      store.getState().data.accounts.some((a) => a.id === 'acc-retry'),
+    ).toBe(true);
 
     // Retry after disk recovers
     shouldFailWrite = false;
@@ -716,151 +768,86 @@ describe('useFinerraStore', () => {
     expect(saved).toBe(true);
     expect(store.getState().isDirty).toBe(false);
     expect(store.getState().diskWriteError).toBeNull();
-    expect(JSON.parse(content).accounts.some((a: { id: string }) => a.id === 'acc-retry')).toBe(
-      true,
-    );
+    expect(
+      JSON.parse(content).accounts.some(
+        (a: { id: string }) => a.id === 'acc-retry',
+      ),
+    ).toBe(true);
   });
 
-  it('rejects stale second-tab fallback writes without overwriting newer revisions or reporting Saved', async () => {
+  it('rejects stale second-tab linked writes without overwriting disk or another recovery', async () => {
     const kv = createMemoryKvStore();
-    const seed = makeTestData(1, '2026-12-22T09:00:00.000Z');
-    await markFallbackDirty(seed, {
-      fileName: 'finance-data.json',
-      nowIso: '2026-12-22T09:00:00.000Z',
-      kv,
-    });
-
-    const tabA = createFinerraStore({
-      kv,
-      today: () => '2026-12-22',
-      nowIso: () => '2026-12-22T10:00:00.000Z',
-    });
-    const tabB = createFinerraStore({
-      kv,
-      today: () => '2026-12-22',
-      nowIso: () => '2026-12-22T10:05:00.000Z',
-    });
-
-    await tabA.getState().hydrateStorage();
-    await tabB.getState().hydrateStorage();
-
-    await tabA.getState().createAccount({
-      id: 'acc-tab-a',
-      name: 'Tab A Bank',
-      tier: 'full_liquid',
-    });
-    expect(tabA.getState().data.meta.revision).toBe(2);
-
+    const mock = createMockHandle(makeTestData());
+    const host = {
+      showOpenFilePicker: async () => [mock.handle],
+      showSaveFilePicker: async () => mock.handle,
+    };
+    const a = createFinerraStore({ kv, host });
+    const b = createFinerraStore({ kv, host });
+    await a.getState().openLocalFile();
+    await b.getState().openLocalFile();
+    await a
+      .getState()
+      .createAccount({ id: 'a', name: 'A', tier: 'full_liquid' });
     await expect(
-      tabB.getState().createAccount({
-        id: 'acc-tab-b',
-        name: 'Tab B Bank',
-        tier: 'full_liquid',
-      }),
-    ).rejects.toMatchObject({ name: 'StaleWorkingCopyError' });
-
-    expect(tabB.getState().conflict?.reason).toBe('stale_tab');
-    expect(tabB.getState().hasUnpersistedEdits).toBe(true);
-    expect(tabB.getState().isDirty).toBe(true);
-
-    // Reloading Tab B pulls Tab A's newer revision cleanly
-    await tabB.getState().reloadFromDisk();
-    expect(tabB.getState().conflict).toBeNull();
-    expect(tabB.getState().data.accounts.some((a) => a.id === 'acc-tab-a')).toBe(true);
-    expect(tabB.getState().data.accounts.some((a) => a.id === 'acc-tab-b')).toBe(false);
+      b.getState().createAccount({ id: 'b', name: 'B', tier: 'full_liquid' }),
+    ).rejects.toThrow(SyncConflictError);
+    expect(mock.getDiskData().accounts.some((x) => x.id === 'a')).toBe(true);
+    expect(mock.getDiskData().accounts.some((x) => x.id === 'b')).toBe(false);
+    const rescue = await kv.get(FALLBACK_WORKING_COPY_KEY);
+    await a.getState().setCurrency('USD');
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(rescue);
+    await expect(b.getState().setCurrency('EUR')).rejects.toThrow(/paused/);
   });
 
-  it('validates invalid imports before mutating active handle and requires confirmation for dirty replacement', async () => {
-    const {
-      loadFallbackWorkingCopy,
-      loadPersistedFileHandle,
-      loadPreviousWorkingCopy,
-    } = await import('../storage/fallback').then(async (fb) => {
-      const fs = await import('../storage/fileSystem');
-      return {
-        loadFallbackWorkingCopy: fb.loadFallbackWorkingCopy,
-        loadPreviousWorkingCopy: fb.loadPreviousWorkingCopy,
-        loadPersistedFileHandle: fs.loadPersistedFileHandle,
-      };
-    });
-
+  it('validates picked JSON and preserves recovery until explicit confirmed file replacement', async () => {
     const kv = createMemoryKvStore();
-    const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
-    const mock = createMockHandle(initial, 'granted');
-    const host: FilePickerHost = {
-      showOpenFilePicker: vi.fn(async () => [mock.handle]),
-      showSaveFilePicker: vi.fn(async () => mock.handle),
-    };
-    const store = createFinerraStore({
-      kv,
-      host,
-      today: () => '2026-12-22',
-      nowIso: () => '2026-12-22T12:00:00.000Z',
+    const original = makeTestData(7);
+    await markFallbackDirty(original, { kv });
+    const record = await kv.get(FALLBACK_WORKING_COPY_KEY);
+    await kv.set(PREVIOUS_WORKING_COPY_KEY, {
+      record,
+      savedAt: 'older',
+      reason: 'prior',
     });
-
-    await store.getState().openLocalFile();
-    expect(store.getState().fileHandle).toBe(mock.handle);
-
-    // Invalid JSON import (duplicate key) must preserve active data AND persisted file handle
-    const dupJson = JSON.stringify(makeTestData(5)).replace(
-      '"schemaVersion":1',
-      '"schemaVersion":1,"schemaVersion":1',
-    );
-    await expect(store.getState().importFallbackJson(dupJson)).rejects.toThrow(/duplicate key/i);
-    expect(store.getState().fileHandle).toBe(mock.handle);
-    expect(await loadPersistedFileHandle(kv)).toBe(mock.handle);
-
-    // Dirty state: importing valid alternate file stages preview confirmation
-    await store.getState().disconnectLocalFile();
-    const setSpy = vi.spyOn(kv, 'set');
-    const delSpy = vi.spyOn(kv, 'del');
-    await store.getState().importFallbackJson(JSON.stringify(makeTestData(2)));
-    setSpy.mockClear();
-    delSpy.mockClear();
-
-    // Close / Resume without edits performs ZERO kv writes or deletes
-    store.getState().closeActiveDocument();
-    store.getState().resumeCurrentDocument();
-    expect(setSpy).not.toHaveBeenCalled();
-    expect(delSpy).not.toHaveBeenCalled();
-
-    // Make dirty, then try to import another valid file -> stages pendingReplacement
-    await store.getState().createAccount({
-      id: 'acc-dirty',
-      name: 'Unsaved Bank',
-      tier: 'full_liquid',
-    });
-    const replacement = {
-      ...makeTestData(1),
-      accounts: [{ id: 'acc-new', name: 'New Imported Bank', tier: 'full_liquid' as const }],
-      snapshots: [{ id: 's-new', accountId: 'acc-new', date: '2026-12-22', balance: 1_000 }],
+    const mock = createMockHandle(makeTestData(2));
+    const host = {
+      showOpenFilePicker: async () => [mock.handle],
+      showSaveFilePicker: async () => mock.handle,
     };
-    const appliedImmediately = await store.getState().importFallbackJson(
-      JSON.stringify(replacement),
+    const store = createFinerraStore({ kv, host });
+    await store.getState().hydrateStorage();
+    const raw = mock.getRaw();
+    mock.setRaw(
+      raw.replace('"schemaVersion": 1', '"schemaVersion":1,"schemaVersion":1'),
     );
-    expect(appliedImmediately).toBe(false);
-    expect(store.getState().pendingReplacement?.accountCount).toBe(1);
-    expect(store.getState().data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
-
-    // Cancel preserves dirty copy
+    await expect(store.getState().openLocalFile()).rejects.toThrow(
+      /duplicate/i,
+    );
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(record);
+    mock.setRaw(raw);
+    expect(await store.getState().openLocalFile()).toBe(false);
+    expect(store.getState().pendingReplacement).not.toBeNull();
     store.getState().cancelPendingReplacement();
-    expect(store.getState().pendingReplacement).toBeNull();
-    expect(store.getState().data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
-
-    // Stage again and confirm -> replaces while saving previous copy durably
-    await store.getState().importFallbackJson(JSON.stringify(replacement));
-    expect(await store.getState().confirmPendingReplacement()).toBe(true);
-    expect(store.getState().data.accounts[0]?.id).toBe('acc-new');
-    const prev = await loadPreviousWorkingCopy(kv);
-    expect(prev?.record.data.accounts.some((a) => a.id === 'acc-dirty')).toBe(true);
-    expect((await loadFallbackWorkingCopy(kv))?.data.accounts[0]?.id).toBe('acc-new');
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(record);
+    await store.getState().openLocalFile();
+    await store.getState().confirmPendingReplacement();
+    expect(store.getState().data.meta.revision).toBe(2);
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toBeUndefined();
+    expect(await kv.get(RECOVERY_ARCHIVE_KEY)).toEqual([record]);
+    expect(
+      (await kv.get<{ record: unknown }>(PREVIOUS_WORKING_COPY_KEY))?.record,
+    ).toEqual(record);
   });
 
   it('refuses nonempty target files on saveAsNewLocalFile while preserving active handle', async () => {
     const kv = createMemoryKvStore();
     const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
     const activeMock = createMockHandle(initial, 'granted');
-    const occupiedMock = createMockHandle(makeTestData(9, '2026-12-23T00:00:00.000Z'), 'granted');
+    const occupiedMock = createMockHandle(
+      makeTestData(9, '2026-12-23T00:00:00.000Z'),
+      'granted',
+    );
     const host: FilePickerHost = {
       showOpenFilePicker: vi.fn(async () => [activeMock.handle]),
       showSaveFilePicker: vi.fn(async () => occupiedMock.handle),
@@ -873,10 +860,366 @@ describe('useFinerraStore', () => {
     });
 
     await store.getState().openLocalFile();
-    await expect(store.getState().saveAsNewLocalFile('occupied.json')).rejects.toMatchObject({
+    await expect(
+      store.getState().saveAsNewLocalFile('occupied.json'),
+    ).rejects.toMatchObject({
       name: 'NonEmptyTargetFileError',
     });
     expect(store.getState().fileHandle).toBe(activeMock.handle);
     expect(occupiedMock.getDiskData().meta.revision).toBe(9);
   });
+  for (const dirty of [false, true])
+    it(`recovers pre-upgrade ${dirty ? 'dirty' : 'clean'} drafts without raw/version, retaining original envelope and prior slot`, async () => {
+      const kv = createMemoryKvStore();
+      const mock = createMockHandle(null);
+      const rawOriginal = {
+        data: makeTestData(3),
+        isDirty: dirty,
+        fileName: 'old.json',
+        lastSavedAt: '2026-12-22T09:00:00Z',
+        opaqueLegacy: 'keep',
+      };
+      await kv.set(FALLBACK_WORKING_COPY_KEY, rawOriginal);
+      const previous = {
+        record: { ...rawOriginal, data: makeTestData(2) },
+        savedAt: 'old',
+        reason: 'before',
+      };
+      await kv.set(PREVIOUS_WORKING_COPY_KEY, previous);
+      const store = createFinerraStore({
+        kv,
+        host: {
+          showOpenFilePicker: async () => [mock.handle],
+          showSaveFilePicker: async () => mock.handle,
+        },
+      });
+      await store.getState().hydrateStorage();
+      expect(store.getState().isDocumentOpen).toBe(false);
+      expect(await store.getState().saveAsNewLocalFile()).toBe(true);
+      expect(mock.getDiskData()).toEqual(rawOriginal.data);
+      expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toBeUndefined();
+      expect(await kv.get(RECOVERY_ARCHIVE_KEY)).toEqual([rawOriginal]);
+      expect(await kv.get(PREVIOUS_WORKING_COPY_KEY)).toEqual(previous);
+      expect(store.getState().recoveryArchives).toHaveLength(2);
+    });
+
+  it('refuses retirement when another tab changed the recovery bytes or version', async () => {
+    const kv = createMemoryKvStore();
+    const a = await markFallbackDirty(makeTestData(1), { kv });
+    const b = await markFallbackDirty(makeTestData(2), { kv });
+    await expect(
+      retireRecoveryCopy(kv, a.copyVersion!, a.rawText!),
+    ).rejects.toMatchObject({ name: 'StaleWorkingCopyError' });
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(b);
+    expect(await kv.get(RECOVERY_ARCHIVE_KEY)).toBeUndefined();
+  });
+
+  it('downloads exact raw recovery and leaves dirty state and all storage untouched', async () => {
+    const kv = createMemoryKvStore();
+    const raw = JSON.stringify(makeTestData(), null, '	') + '\n\n';
+    const record = {
+      data: makeTestData(),
+      rawText: raw,
+      fileName: 'raw.json',
+      copyVersion: 1,
+      isDirty: true,
+      lastSavedAt: 'old',
+      lastExportedMeta: null,
+    };
+    await kv.set(FALLBACK_WORKING_COPY_KEY, record);
+    const trigger = vi.fn();
+    const store = createFinerraStore({ kv, downloadTrigger: trigger });
+    await store.getState().hydrateStorage();
+    const downloaded = store.getState().downloadRecoveryCopy();
+    expect(await downloaded.blob.text()).toBe(raw);
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(record);
+    expect(store.getState().isDirty).toBe(true);
+    expect(store.getState().toasts).toEqual([]);
+  });
+
+  it('does not grant an editable session to a read-only selected file', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData(), 'denied');
+    mock.handle.requestPermission = async () => 'denied';
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await expect(store.getState().openLocalFile()).rejects.toThrow();
+    expect(store.getState().isDocumentOpen).toBe(false);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+  });
+
+  it('rechecks staged candidate bytes and write permission before touching recovery', async () => {
+    const kv = createMemoryKvStore();
+    const rescue = await markFallbackDirty(makeTestData(4), { kv });
+    const mock = createMockHandle(makeTestData(1));
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().hydrateStorage();
+    await store.getState().openLocalFile();
+    mock.setDiskData(makeTestData(9));
+    await expect(store.getState().confirmPendingReplacement()).rejects.toThrow(
+      /changed/,
+    );
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(rescue);
+    store.getState().cancelPendingReplacement();
+    await store.getState().openLocalFile();
+    mock.setPermission('denied');
+    await expect(store.getState().confirmPendingReplacement()).rejects.toThrow(
+      /permission/,
+    );
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(rescue);
+  });
+
+  it('rejects browser-copy imports, disconnect-to-edit and every mutation after permission loss', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().openLocalFile();
+    const original = store.getState().data;
+    await expect(
+      store.getState().importFallbackJson(JSON.stringify(original)),
+    ).rejects.toThrow(/removed/);
+    await store.getState().disconnectLocalFile();
+    await expect(store.getState().setCurrency('EUR')).rejects.toThrow(/paused/);
+    store.getState().resumeCurrentDocument();
+    mock.setPermission('denied');
+    await expect(
+      store
+        .getState()
+        .createAccount({ name: 'Lost permission', tier: 'full_liquid' }),
+    ).rejects.toThrow();
+    const rescue = store.getState().data;
+    await expect(
+      store.getState().updateAccount('acc-1', { name: 'No' }),
+    ).rejects.toThrow(/paused/);
+    await expect(store.getState().deleteAccount('acc-1')).rejects.toThrow(
+      /paused/,
+    );
+    await expect(store.getState().setCurrency('USD')).rejects.toThrow(/paused/);
+    expect(store.getState().data).toBe(rescue);
+    expect(mock.getDiskData()).toEqual(original);
+  });
+
+  it('keeps unrelated newer rescue when a file write fails and blocks unsafe switching until recovery is retained', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv,
+      downloadTrigger: vi.fn(),
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().openLocalFile();
+    const other = await markFallbackDirty(makeTestData(9), { kv });
+    mock.createWritable.mockRejectedValueOnce(new Error('Disk full'));
+    await expect(store.getState().setCurrency('USD')).rejects.toThrow(
+      'Disk full',
+    );
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(other);
+    expect(store.getState().hasUnpersistedEdits).toBe(true);
+    expect(store.getState().downloadRecoveryCopy().content).toContain('USD');
+  });
+
+  it('serializes immediate concurrent file edits without hiding or dropping the first successful write', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().openLocalFile();
+    await Promise.all([
+      store
+        .getState()
+        .createAccount({ id: 'first', name: 'First', tier: 'full_liquid' }),
+      store
+        .getState()
+        .createAccount({ id: 'second', name: 'Second', tier: 'full_liquid' }),
+    ]);
+    expect(mock.getDiskData().accounts.map((x) => x.id)).toContain('first');
+    expect(mock.getDiskData().accounts.map((x) => x.id)).toContain('second');
+    expect(mock.getDiskData()).toEqual(store.getState().data);
+  });
+
+  it('never allows the obsolete nonempty overwrite override for recovery Save As', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData(9));
+    await markFallbackDirty(makeTestData(2), { kv });
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().hydrateStorage();
+    await expect(
+      store
+        .getState()
+        .saveAsNewLocalFile('occupied.json', { allowOverwriteExisting: true }),
+    ).rejects.toMatchObject({ name: 'NonEmptyTargetFileError' });
+    expect(mock.getDiskData().meta.revision).toBe(9);
+    expect(store.getState().data.meta.revision).toBe(2);
+  });
+
+  it('checks recovery CAS before retry opens a stream and again before close', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().openLocalFile();
+    mock.createWritable.mockRejectedValueOnce(new Error('Disk failure'));
+    await expect(store.getState().setCurrency('USD')).rejects.toThrow();
+    const own = await kv.get(FALLBACK_WORKING_COPY_KEY);
+    const diskBefore = mock.getRaw();
+    const streams = mock.createWritable.mock.calls.length;
+    const newer = await markFallbackDirty(makeTestData(99), {
+      kv,
+      force: true,
+    });
+    await expect(store.getState().retryDiskSave()).rejects.toMatchObject({
+      name: 'StaleWorkingCopyError',
+    });
+    expect(mock.createWritable.mock.calls.length).toBe(streams);
+    expect(mock.getRaw()).toBe(diskBefore);
+    // Restore exact owner, then race another tab while the retry stream is staged.
+    await kv.set(FALLBACK_WORKING_COPY_KEY, own);
+    const real = mock.createWritable.getMockImplementation()!;
+    mock.createWritable.mockImplementationOnce(async () => {
+      const writer = await real();
+      return {
+        ...writer,
+        write: async (value) => {
+          await writer.write(value);
+          await kv.set(FALLBACK_WORKING_COPY_KEY, newer);
+        },
+      };
+    });
+    await expect(store.getState().retryDiskSave()).rejects.toMatchObject({
+      name: 'StaleWorkingCopyError',
+    });
+    expect(mock.getRaw()).toBe(diskBefore);
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toEqual(newer);
+  });
+
+  it('keeps transition lock until asynchronous emergency persistence publishes recovery', async () => {
+    const base = createMemoryKvStore();
+    let release!: () => void;
+    let started!: () => void;
+    const waiting = new Promise<void>((r) => (started = r));
+    const pause = new Promise<void>((r) => (release = r));
+    let block = false;
+    const kv = {
+      ...base,
+      runAtomic: async <T>(
+        keys: readonly string[],
+        fn: Parameters<NonNullable<typeof base.runAtomic<T>>>[1],
+      ) => {
+        if (block && keys.length === 2) {
+          started();
+          await pause;
+        }
+        return base.runAtomic!(keys, fn);
+      },
+    };
+    const mock = createMockHandle(makeTestData());
+    const store = createFinerraStore({
+      kv,
+      host: {
+        showOpenFilePicker: async () => [mock.handle],
+        showSaveFilePicker: async () => mock.handle,
+      },
+    });
+    await store.getState().openLocalFile();
+    mock.createWritable.mockRejectedValueOnce(new Error('Full'));
+    block = true;
+    const failed = store.getState().setCurrency('USD');
+    const rejection = expect(failed).rejects.toThrow('Full');
+    await waiting;
+    expect(store.getState().isSaving).toBe(true);
+    store.getState().closeActiveDocument();
+    expect(store.getState().isDocumentOpen).toBe(true);
+    await expect(store.getState().reloadFromDisk()).rejects.toThrow(/Wait/);
+    await expect(store.getState().saveAsNewLocalFile()).rejects.toThrow(/Wait/);
+    release();
+    await rejection;
+    expect(store.getState().isSaving).toBe(false);
+    expect(store.getState().isDirty).toBe(true);
+    expect(store.getState().data.meta.currency).toBe('USD');
+  });
+  for (const revoke of [false, true])
+    it(`keeps recovery and refuses activation after ${revoke ? 'permission loss' : 'file change'} during handle transaction`, async () => {
+      const base = createMemoryKvStore();
+      const candidate = createMockHandle(makeTestData(5));
+      const original = await markFallbackDirty(makeTestData(3), { kv: base });
+      let armed = false;
+      const kv = {
+        ...base,
+        runAtomic: async <T>(
+          keys: readonly string[],
+          fn: Parameters<NonNullable<typeof base.runAtomic<T>>>[1],
+        ) => {
+          const result = await base.runAtomic!(keys, fn);
+          if (armed && keys.length === 4) {
+            armed = false;
+            if (revoke) candidate.setPermission('denied');
+            else candidate.setDiskData(makeTestData(99));
+          }
+          return result;
+        },
+      };
+      const store = createFinerraStore({
+        kv,
+        downloadTrigger: vi.fn(),
+        host: {
+          showOpenFilePicker: async () => [candidate.handle],
+          showSaveFilePicker: async () => candidate.handle,
+        },
+      });
+      await store.getState().hydrateStorage();
+      await store.getState().openLocalFile();
+      armed = true;
+      await expect(
+        store.getState().confirmPendingReplacement(),
+      ).rejects.toThrow(/Editing is paused/);
+      expect(store.getState().isDocumentOpen).toBe(false);
+      expect(store.getState().isDirty).toBe(true);
+      expect(store.getState().lastSyncedRaw).toBeNull();
+      expect(store.getState().data.meta.revision).toBe(5);
+      expect(await kv.get(RECOVERY_ARCHIVE_KEY)).toContainEqual(original);
+      expect(
+        (await kv.get<{ data: FinerraData }>(FALLBACK_WORKING_COPY_KEY))?.data
+          .meta.revision,
+      ).toBe(5);
+      await expect(store.getState().setCurrency('USD')).rejects.toThrow(
+        /paused/,
+      );
+      expect(candidate.getDiskData().meta.revision).toBe(revoke ? 5 : 99);
+    });
 });

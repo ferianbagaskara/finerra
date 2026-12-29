@@ -34,7 +34,6 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const conflict = useFinerraStore((s) => s.conflict);
 
   const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
-  const quickSave = useFinerraStore((s) => s.quickSave);
   const retryDiskSave = useFinerraStore((s) => s.retryDiskSave);
   const regrantFilePermission = useFinerraStore((s) => s.regrantFilePermission);
   const closeActiveDocument = useFinerraStore((s) => s.closeActiveDocument);
@@ -100,9 +99,9 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
     saving: t.filePill.saving,
     error: t.filePill.saveError,
     reconnect: t.filePill.reconnect,
-    disk: t.filePill.savedToDisk,
+    disk: t.fileOnly.savedFile,
     temporary: t.comfort.temporaryCopy,
-    browser: t.comfort.browserSaved,
+    browser: t.fileOnly.recoveryTitle,
   }[status];
 
   const statusSubtitle = (() => {
@@ -130,12 +129,6 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
 
   const handleDownloadBackup = () => {
     setOpen(false);
-    if (!isConnected) {
-      void quickSave().catch(() => {
-        pushToast(t.dataExports.exportJsonFailed, 'error');
-      });
-      return;
-    }
     try {
       exportJsonBackup();
     } catch {

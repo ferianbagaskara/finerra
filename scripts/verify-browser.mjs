@@ -6,6 +6,7 @@ import { env } from 'node:process';
 import { URL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import { installFileHarness, openFile, chooseFile, disk, kv, downloadText } from './browser-file-helpers.mjs';
 
 function resolveChromiumPath() {
   const candidates = [
@@ -213,7 +214,7 @@ try {
   }
   mark('built-fonts-emitted-as-files');
 
-  // --- Context 1: Fallback browser (no File System Access API) ---
+  // --- Context 1: Native-like, persistable file handles (no editable fallback) ---
   const fbCtx = await browser.newContext({ colorScheme: 'light', viewport: { width: 1440, height: 900 } });
   const page = await fbCtx.newPage();
   page.setDefaultTimeout(6000);
@@ -225,10 +226,7 @@ try {
     }
   });
   await attachCspMonitor(page, 'fallback');
-  await page.addInitScript(() => {
-    delete window.showOpenFilePicker;
-    delete window.showSaveFilePicker;
-  });
+  await installFileHarness(fbCtx);
 
   // 1. Boot, Font, Favicon, Clean URL
   await page.goto(url);
@@ -277,23 +275,15 @@ try {
   mark('welcome-gate-responsive-themes');
 
   // 3. Invalid JSON rejection
-  const fileInput = page.locator('input[type="file"]');
-  await fileInput.setInputFiles({
-    name: 'bad.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from('{not valid json'),
-  });
+  assert.equal(await page.locator('input[type=file]').count(), 0);
+  await chooseFile(page, '{not valid json', 'bad.json');
   await page.getByRole('alert').waitFor();
   await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
   mark('invalid-json-rejected');
 
   // 4. Import synthetic data & test workspace geometry across 320/390/768/960/1440 x Light/Dark x 4 tabs
   const synthetic = makeSyntheticData();
-  await fileInput.setInputFiles({
-    name: 'finance-data.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(synthetic, null, 2)),
-  });
+  await openFile(page, synthetic, 'finance-data.json');
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   assert.equal(await page.title(), 'Overview · Finerra');
   assert.equal(page.url(), url, 'Workspace must keep clean base URL');
@@ -492,7 +482,7 @@ try {
   const switchH1 = page.getByRole('heading', { name: /Close or switch file/i });
   await switchH1.waitFor();
   await switchH1.and(page.locator(':focus')).waitFor();
-  await page.getByRole('button', { name: /Resume current file/i }).click();
+  await page.getByRole('button', { name: /Continue with this file/i }).click();
   await page.getByRole('heading', { name: 'Self-Debt', exact: true }).waitFor();
   mark('refresh-resume-last-tab-and-switch-flow');
 
@@ -506,6 +496,7 @@ try {
       await c.put(new Request(`${location.origin}/gimme-test`), new Response('ok'));
     }
   });
+  await clearFinerraIdb(page);
   await seedFallbackRecord(page, {
     data: {
       schemaVersion: 1,
@@ -519,13 +510,20 @@ try {
     fileName: 'legacy.json',
     lastSavedAt: '2026-01-10T00:00:00.000Z',
   });
+  const legacyBefore = await readFallbackRecord(page);
   await page.reload();
-  await page.getByRole('heading', { name: 'Self-Debt', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Self-Debt', exact: true }).count(), 0);
+  assert.deepEqual(await readFallbackRecord(page), legacyBefore, 'Legacy envelope remains byte-for-byte recoverable before choice');
+  const legacyDownload = await downloadText(page, page.getByRole('button', { name: 'Download recovery JSON', exact: true }));
+  assert.equal(JSON.parse(legacyDownload).legacyTag, 'preserve-v1');
+  await page.getByRole('button', { name: 'Save recovery to new file', exact: true }).click();
+  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
   await page.getByText('Legacy Bank').waitFor();
   await page.getByText(/Rp 5,000,000\.00/).first().waitFor();
-  const persistedLegacy = await readFallbackRecord(page);
-  assert.equal(persistedLegacy.data.legacyTag, 'preserve-v1', 'Unknown field must be preserved on upgrade');
+  assert.equal(JSON.parse(await disk(page, 'recovered.json')).legacyTag, 'preserve-v1');
+  assert.deepEqual(await kv(page, 'finerra:recovery-archive:v1'), [legacyBefore]);
   assert.equal(await page.evaluate(() => localStorage.getItem('gimme-theme')), 'dark');
   assert.equal(await page.evaluate(() => localStorage.getItem('sibling-key')), 'safe');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('gimme-session')), 'keep');
@@ -539,72 +537,50 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
   await page.getByRole('button', { name: /Export preserved data/i }).waitFor();
-  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  const corruptBefore = await readFallbackRecord(page);
+  const corruptDownload = await downloadText(page, page.getByRole('button', { name: /Export preserved data/i }));
+  assert.equal(JSON.parse(corruptDownload).rawRecord.data.schemaVersion, 99);
+  assert.deepEqual(await readFallbackRecord(page), corruptBefore);
   await clearFinerraIdb(page);
   await collectCspViolations(page);
   mark('legacy-upgrade-corrupt-recovery-sibling-isolation');
 
-  // 8. Dirty replacement preview/cancel/confirm + invalid import preserves active doc
+  // 8. Dirty file failure: invalid/cancelled replacement preserves recovery; confirmed selection archives it.
   const seedForReplace = makeSyntheticData(1);
   await page.goto(url);
   await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'active-doc.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(seedForReplace, null, 2)),
-  });
-  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
-  // Create a dirty edit in fallback mode
+  await openFile(page, seedForReplace, 'active-doc.json');
+  await page.evaluate(() => { window.__fileTest.failWrite = true; });
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
   await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
   await page.getByLabel(/Account name/i).fill('Dirty Keep Bank');
   await page.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
-  await page.getByText('Dirty Keep Bank', { exact: true }).waitFor();
-
-  // Switch gate -> invalid JSON preserves active document
-  await page.getByRole('button', { name: /File status and actions/i }).click();
-  await page.getByRole('menuitem', { name: /Close \/ Switch file/i }).click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'dup.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from('{"schemaVersion":1,"schemaVersion":1}'),
-  });
-  await page.getByRole('alert').waitFor();
-  await page.getByRole('button', { name: /Resume current file/i }).click();
-  await page.getByText('Dirty Keep Bank', { exact: true }).waitFor();
-
-  // Switch gate -> valid alternate file triggers ReplaceDocumentDialog; Cancel preserves, Confirm replaces
+  await page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
+  const dirtyBefore = await readFallbackRecord(page);
+  assert(dirtyBefore.data.accounts.some(a => a.name === 'Dirty Keep Bank'));
+  await page.evaluate(() => { window.__fileTest.failWrite = false; });
+  await chooseFile(page, '{"schemaVersion":1,"schemaVersion":1}', 'dup.json');
+  await page.getByRole('alert').first().waitFor();
+  assert.deepEqual(await readFallbackRecord(page), dirtyBefore);
+  assert.equal(await page.getByRole('button', { name: 'Add account', exact: true }).count(), 0);
   const replacementData = makeSyntheticData(1);
   replacementData.accounts = [{ id: 'acc-rep', name: 'Replacement Bank', tier: 'full_liquid', category: 'Bank' }];
   replacementData.snapshots = [{ id: 's-rep', accountId: 'acc-rep', date: '2026-12-26', balance: 1234567 }];
   replacementData.selfDebtItems = [];
-
-  await page.getByRole('button', { name: /File status and actions/i }).click();
-  await page.getByRole('menuitem', { name: /Close \/ Switch file/i }).click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'replacement.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(replacementData, null, 2)),
-  });
+  await chooseFile(page, replacementData, 'replacement.json');
   const replaceDlg = page.getByRole('dialog', { name: /Replace current unsaved file/i });
   await replaceDlg.waitFor();
   await replaceDlg.getByText('replacement.json').waitFor();
   await replaceDlg.getByRole('button', { name: /Cancel/i }).click();
   await replaceDlg.waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: /Resume current file/i }).click();
-  await page.getByText('Dirty Keep Bank', { exact: true }).waitFor();
-
-  await page.getByRole('button', { name: /File status and actions/i }).click();
-  await page.getByRole('menuitem', { name: /Close \/ Switch file/i }).click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'replacement.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(replacementData, null, 2)),
-  });
+  assert.deepEqual(await readFallbackRecord(page), dirtyBefore);
+  assert.equal(JSON.parse(await disk(page, 'active-doc.json')).accounts.some(a => a.name === 'Dirty Keep Bank'), false);
+  await chooseFile(page, undefined, 'replacement.json');
   await page.getByRole('dialog', { name: /Replace current unsaved file/i }).getByRole('button', { name: /Replace current file/i }).click();
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
   await page.getByText('Replacement Bank', { exact: true }).waitFor();
+  assert((await kv(page, 'finerra:recovery-archive:v1')).some(r => r.rawText === dirtyBefore.rawText));
   await collectCspViolations(page);
   mark('dirty-replacement-confirm-cancel-and-invalid-import');
 
@@ -666,149 +642,69 @@ try {
   fsPage.on('pageerror', (e) => pageErrors.push(String(e)));
   await attachCspMonitor(fsPage, 'file-system');
 
-  const initialFsPayload = JSON.stringify(makeSyntheticData(1), null, 2) + '\n';
-  await fsPage.addInitScript((initialRaw) => {
-    window.__MOCK_FS__ = {
-      content: initialRaw,
-      lastModified: 1700000000000,
-      permission: 'granted',
-      requestPermissionResult: 'granted',
-      failWrite: false,
-      corruptReadback: false,
-      writeCount: 0,
-    };
-    const handle = {
-      kind: 'file',
-      name: 'finance-data.json',
-      async getFile() {
-        return new File([window.__MOCK_FS__.content], 'finance-data.json', {
-          type: 'application/json',
-          lastModified: window.__MOCK_FS__.lastModified,
-        });
-      },
-      async queryPermission() {
-        return window.__MOCK_FS__.permission;
-      },
-      async requestPermission() {
-        window.__MOCK_FS__.permission = window.__MOCK_FS__.requestPermissionResult;
-        return window.__MOCK_FS__.permission;
-      },
-      async createWritable() {
-        let buffer = '';
-        return {
-          async write(chunk) {
-            if (window.__MOCK_FS__.failWrite) throw new Error('Simulated disk full');
-            buffer = String(chunk);
-          },
-          async close() {
-            window.__MOCK_FS__.writeCount += 1;
-            if (window.__MOCK_FS__.corruptReadback) {
-              window.__MOCK_FS__.content = '{"corrupted":true}';
-            } else {
-              window.__MOCK_FS__.content = buffer;
-            }
-            window.__MOCK_FS__.lastModified += 1000;
-          },
-          async abort() {},
-        };
-      },
-    };
-    window.__MOCK_HANDLE__ = handle;
-    window.showOpenFilePicker = async () => [handle];
-    window.showSaveFilePicker = async () => handle;
-  }, initialFsPayload);
+  await installFileHarness(fsCtx);
 
   await fsPage.goto(url);
+  await disk(fsPage, 'finance-data.json', makeSyntheticData(1));
+  await fsPage.evaluate(() => { window.__fileTest.chosen = 'finance-data.json'; window.__fileTest.saveTarget = 'finance-data.json'; });
   // Create New refuses nonempty target file
   await fsPage.getByRole('button', { name: /Create new file/i }).click();
   await fsPage.getByRole('alert').filter({ hasText: /already contains data/i }).waitFor();
-  assert.equal(await fsPage.evaluate(() => window.__MOCK_FS__.writeCount), 0, 'Create New must never write to nonempty target');
+  assert.equal(await fsPage.evaluate(() => window.__writes), 0, 'Create New must never write to nonempty target');
   mark('fs-create-new-refuses-nonempty-target');
 
   await fsPage.getByRole('button', { name: /Open existing file/i }).click();
   await fsPage.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
-  await fsPage.getByRole('button', { name: /File status and actions \(Saved to disk\)/i }).waitFor();
+  await fsPage.getByRole('button', { name: /File status and actions \(Saved to file\)/i }).waitFor();
 
-  // Conflict check: externally advance virtual disk to rev 2
-  await fsPage.evaluate(() => {
-    const parsed = JSON.parse(window.__MOCK_FS__.content);
-    parsed.meta.revision = 2;
-    parsed.meta.updatedAt = '2026-12-26T11:00:00.000Z';
-    window.__MOCK_FS__.content = JSON.stringify(parsed, null, 2) + '\n';
-  });
-  await fsPage.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
-  await fsPage.getByRole('button', { name: 'Add account', exact: true }).first().click();
-  await fsPage.getByLabel(/Account name/i).fill('Conflict Test Bank');
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
-  await fsPage.getByRole('dialog').getByRole('alert').waitFor();
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Cancel/i }).click();
-  await fsPage.getByRole('alert').filter({ hasText: /changed outside this tab/i }).waitFor();
-  assert.equal(
-    await fsPage.evaluate(() => JSON.parse(window.__MOCK_FS__.content).meta.revision),
-    2,
-    'External rev 2 must remain untouched on conflict',
-  );
-  await fsPage.getByRole('button', { name: /Reload latest from file/i }).click();
-  await fsPage.getByRole('button', { name: /File status and actions \(Saved to disk\)/i }).waitFor();
-  mark('fs-conflict-fail-closed-and-reload');
+  const addFsAccount = async name => {
+    await fsPage.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
+    await fsPage.getByRole('button', { name: 'Add account', exact: true }).first().click();
+    await fsPage.getByLabel(/Account name/i).fill(name);
+    await fsPage.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
+    await fsPage.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
+    assert.equal(await fsPage.getByRole('button', { name: 'Add account', exact: true }).count(), 0);
+  };
+  // Conflict leaves newer disk bytes untouched and requires explicit replacement choice.
+  const advanced = makeSyntheticData(2, '2026-12-26T11:00:00.000Z');
+  const advancedRaw = await disk(fsPage, 'finance-data.json', advanced);
+  await addFsAccount('Conflict Test Bank');
+  assert.equal(await disk(fsPage, 'finance-data.json'), advancedRaw);
+  const conflictRecovery = await readFallbackRecord(fsPage);
+  assert(conflictRecovery.data.accounts.some(a => a.name === 'Conflict Test Bank'));
+  assert.equal(await fsPage.getByRole('button', { name: /Overwrite|Retry disk save/i }).count(), 0);
+  await chooseFile(fsPage, undefined, 'finance-data.json');
+  await fsPage.getByRole('dialog', { name: /Replace current unsaved file/i }).getByRole('button', { name: /Replace current file/i }).click();
+  await fsPage.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+  assert.equal(await disk(fsPage, 'finance-data.json'), advancedRaw);
+  mark('fs-conflict-fail-closed-and-explicit-reopen');
 
-  // Failed write + recovery via Retry disk save
-  await fsPage.evaluate(() => {
-    window.__MOCK_FS__.failWrite = true;
-  });
-  await fsPage.getByRole('button', { name: 'Add account', exact: true }).first().click();
-  await fsPage.getByLabel(/Account name/i).fill('Retry Test Bank');
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
-  await fsPage.getByRole('dialog').getByRole('alert').waitFor();
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Cancel/i }).click();
-  await fsPage.getByRole('alert').filter({ hasText: /Disk save failed/i }).waitFor();
-  await fsPage.getByRole('button', { name: /File status and actions \(Save error\)/i }).waitFor();
+  await fsPage.evaluate(() => { window.__fileTest.failWrite = true; });
+  await addFsAccount('Retry Test Bank');
   const dirtySaved = await readFallbackRecord(fsPage);
-  assert(dirtySaved?.isDirty === true, 'Failed write must persist dirty copy in IndexedDB');
-
-  await fsPage.evaluate(() => {
-    window.__MOCK_FS__.failWrite = false;
-  });
+  assert(dirtySaved?.isDirty === true, 'Failed write retains emergency copy');
+  assert.equal(await disk(fsPage, 'finance-data.json'), advancedRaw);
+  await fsPage.evaluate(() => { window.__fileTest.failWrite = false; });
   await fsPage.getByRole('button', { name: /Retry disk save/i }).click();
-  await fsPage.getByRole('button', { name: /File status and actions \(Saved to disk\)/i }).waitFor();
-  assert(
-    await fsPage.evaluate(() =>
-      JSON.parse(window.__MOCK_FS__.content).accounts.some((a) => a.name === 'Retry Test Bank'),
-    ),
-    'Retried disk write must persist account to disk',
-  );
+  await fsPage.getByRole('heading', { name: 'Wealth', exact: true }).waitFor();
+  assert(JSON.parse(await disk(fsPage, 'finance-data.json')).accounts.some(a => a.name === 'Retry Test Bank'));
   mark('fs-failed-write-recovery-retry');
 
-  // Bad readback verification check
-  await fsPage.evaluate(() => {
-    window.__MOCK_FS__.corruptReadback = true;
-  });
-  await fsPage.getByRole('button', { name: 'Add account', exact: true }).first().click();
-  await fsPage.getByLabel(/Account name/i).fill('Readback Test Bank');
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
-  await fsPage.getByRole('dialog').getByRole('alert').waitFor();
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Cancel/i }).click();
-  await fsPage.getByRole('alert').filter({ hasText: /could not be verified/i }).waitFor();
+  await fsPage.evaluate(() => { window.__fileTest.corruptReadback = true; });
+  await addFsAccount('Readback Test Bank');
+  assert.equal(await fsPage.getByRole('button', { name: /File status.*Saved to file/i }).count(), 0);
+  assert((await readFallbackRecord(fsPage)).data.accounts.some(a => a.name === 'Readback Test Bank'));
+  assert.equal(await disk(fsPage, 'finance-data.json'), '{"corrupted":true}');
   mark('fs-readback-verification-failure-caught');
-
-  // Permission denied on save (non-prompting background check)
-  await fsPage.evaluate(() => {
-    window.__MOCK_FS__.corruptReadback = false;
-    window.__MOCK_FS__.permission = 'prompt';
-    window.__MOCK_FS__.requestPermissionResult = 'denied';
-  });
-  await fsPage.getByRole('button', { name: 'Add account', exact: true }).first().click();
-  await fsPage.getByLabel(/Account name/i).fill('Denied Perm Bank');
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Add account/i }).click();
-  await fsPage.getByRole('dialog').getByRole('alert').waitFor();
-  await fsPage.getByRole('dialog').getByRole('button', { name: /Cancel/i }).click();
-  await fsPage.getByRole('alert').filter({ hasText: /permission is required/i }).waitFor();
-  await fsPage.getByRole('button', { name: /File status and actions \(Save error\)/i }).waitFor();
-  assert.equal(
-    await fsPage.evaluate(() => window.__MOCK_FS__.permission),
-    'prompt',
-    'Background save must not silently call requestPermission',
-  );
+  await fsPage.evaluate(() => { window.__fileTest.corruptReadback = false; window.__fileTest.saveTarget = 'recovered-fs.json'; });
+  await fsPage.getByRole('button', { name: 'Save recovery to new file', exact: true }).click();
+  await fsPage.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+  const rescuedRaw = await disk(fsPage, 'recovered-fs.json');
+  await fsPage.evaluate(() => { window.__fileTest.permission = 'prompt'; window.__fileTest.requestPermissionResult = 'denied'; });
+  await addFsAccount('Denied Perm Bank');
+  assert.equal(await fsPage.evaluate(() => window.__fileTest.permission), 'prompt', 'Background save must not request permission');
+  assert.equal(await disk(fsPage, 'recovered-fs.json'), rescuedRaw);
+  assert((await readFallbackRecord(fsPage)).data.accounts.some(a => a.name === 'Denied Perm Bank'));
   mark('fs-permission-denied-protected');
 
   await collectCspViolations(fsPage);

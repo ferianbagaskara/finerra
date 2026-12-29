@@ -17,3 +17,6 @@ Antigravity's Orchestrator runs a read-only Planner followed by a fast Executor.
 - **Types First:** Always lock `src/engine/types.ts` before building `src/storage/` or `src/pages/` so downstream code compiles on the first pass.
 - **One Milestone Per Turn:** Execute one phase (or sub-phase) per Orchestrator run, update `docs/PROGRESS.md`, and stop for user review. Remind the user to run `/compact` between phases.
 - **If Using Multi-Agent Fan-Out (`/swarm`):** Strictly enforce disjoint ownership—`math-storage-engineer` owns `src/engine/**`, `src/storage/**`, `src/store/**`; `ui-craftsman` owns `src/components/**`, `src/pages/**`, `src/styles/**`. Never touch `package.json` in parallel.
+
+## File lifecycle changes
+Before changing storage, startup, save/reconnect controls or import/export flows, read `docs/FILE_SAFETY.md`. The phase is complete only when linked-file editing, unsupported-browser read-only behavior and retained older recovery all pass the documented verification matrix. Keep schema/math and the read-only demo separate from persistence changes.

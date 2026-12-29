@@ -671,10 +671,9 @@ describe('registerPreloadErrorRecovery', () => {
     expect(store.getState().isDocumentOpen).toBe(false);
     expect(store.getState().legacyRecoverableCopy?.fileName).toBe('legacy-finance.json');
 
-    await store.getState().importLegacyWorkingCopy();
-    expect(store.getState().isDocumentOpen).toBe(true);
-    expect(store.getState().data.accounts[0]?.name).toBe('Legacy Bank');
+    await expect(store.getState().importLegacyWorkingCopy()).rejects.toThrow(/Download/);
+    expect(store.getState().isDocumentOpen).toBe(false);
     expect(await legacyKv.get(LEGACY_FALLBACK_WORKING_COPY_KEY)).toEqual(legacyRecord);
-    expect((await loadFallbackWorkingCopy(targetKv))?.data.accounts[0]?.name).toBe('Legacy Bank');
+    expect(await loadFallbackWorkingCopy(targetKv)).toBeNull();
   });
 });

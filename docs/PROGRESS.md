@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 19 — Comfort & Clarity (Complete)
+**Current Phase:** Phase 20 — File-only editing (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-29
@@ -62,10 +62,10 @@
 
 - [x] **Phase 19: Comfort & Clarity** — Isolated read-only demo using actual pages; explicit exit and refresh marker; tier examples; progressive account details/history; selected balance updates, historical-note baseline and stale-form guards; actual record recency/coverage; plain-language Self-Debt, currency and save status. Schema, financial formulas and storage adapters unchanged.
 
+- [x] **Phase 20: File-only editing** — Native Create/Open and verified writes only; unsupported browsers have read-only demo/recovery downloads. Legacy clean/dirty drafts are recovery-only. Exact-CAS recovery archive preserves original/previous records, Save As rejects nonempty targets, failed writes block editing, and retries recheck recovery ownership before stream/close. File lifecycle docs and agents updated.
+
 ## Verification Snapshot
-- `npm ci`, `npm run typecheck`, `npm run lint`: pass; unchanged locked dependencies, CSP and security invariants retained.
-- `npm test`: pass (20 files, 148 tests, including 20 new demo/recency/selection/history regressions).
-- `npm run build`: pass; 72 PWA entries, self-hosted fonts, no schema or storage-adapter changes.
-- `npm run verify:browser`: original 16 checks + 12 UX scenarios; original 320/390/768/960/1440 theme matrix plus 12 EN/ID × light/dark × 320/390/1440 configurations. No page errors, CSP violations or external requests.
-- Verified: read-only demo isolation/refresh/exit, browser and linked-file adapters, save shortcuts, selected-only writes, unchanged no-op, historical note-only edit, same-tab and stale-tab protection, volatile backup labels and unsafe-demo guard, empty history, currency relabelling, blocked demo fallback.
-- `npm audit --omit=dev`: 0 known production vulnerabilities. Native OS file pickers, physical mobile devices, Safari and Firefox not exercised; Chromium synthetic-data regression coverage only.
+- Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files.
+- Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.
+- Actual previous-build tree `090137128c7ea57c1edbbf03a342341661fe8cc6` -> current same-origin build: old browser edit retained, exact raw recovery download, verified new file, original/previous raw records retained.
+- `npm audit --omit=dev`: 0 vulnerabilities. Browser tests use synthetic data and persistable OPFS handles instead of native OS picker UI. Physical devices, Safari/Firefox editing, cloud sync and OS picker prompts are not exercised.

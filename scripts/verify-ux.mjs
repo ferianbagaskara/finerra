@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import { installFileHarness, openFile, disk, downloadText } from './browser-file-helpers.mjs';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g, '');
@@ -72,14 +73,15 @@ async function makePage({
   width = 1440,
   height = 900,
   blockedIdb = false,
-  linked = false,
+  linked = true,
 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     serviceWorkers: 'block',
   });
+  await installFileHarness(context, { supported: linked });
   await context.addInitScript(
-    ({ lang, theme, blockedIdb, linked, fixture }) => {
+    ({ lang, theme, blockedIdb }) => {
       const RealDate = Date;
       class Clock extends RealDate {
         constructor(...args) {
@@ -94,56 +96,17 @@ async function makePage({
       localStorage.setItem('finerra-theme', theme);
       if (blockedIdb)
         Object.defineProperty(window, 'indexedDB', { value: undefined });
-      window.__writes = 0;
-      window.__fileReads = 0;
       window.__idbOpens = 0;
-      window.__fileContent = JSON.stringify(fixture);
       if (window.indexedDB) {
         const open = indexedDB.open.bind(indexedDB);
-        indexedDB.open = (...args) => {
-          window.__idbOpens++;
-          return open(...args);
-        };
-      }
-      if (linked) {
-        const handle = {
-          kind: 'file',
-          name: 'private.json',
-          queryPermission: async () => 'granted',
-          requestPermission: async () => 'granted',
-          getFile: async () => {
-            window.__fileReads++;
-            return new File([window.__fileContent], 'private.json', {
-              type: 'application/json',
-              lastModified: 1700000000000,
-            });
-          },
-          createWritable: async () => {
-            let next = '';
-            return {
-              write: async (value) => {
-                next = String(value);
-              },
-              close: async () => {
-                window.__fileContent = next;
-                window.__writes++;
-              },
-              abort: async () => {},
-            };
-          },
-        };
-        window.showOpenFilePicker = async () => [handle];
-        window.showSaveFilePicker = async () => handle;
-      } else {
-        window.showOpenFilePicker = undefined;
-        window.showSaveFilePicker = undefined;
+        indexedDB.open = (...args) => { window.__idbOpens++; return open(...args); };
       }
       window.__csp = [];
       document.addEventListener('securitypolicyviolation', (event) =>
         window.__csp.push(event.violatedDirective),
       );
     },
-    { lang, theme, blockedIdb, linked, fixture },
+    { lang, theme, blockedIdb },
   );
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -158,16 +121,10 @@ async function makePage({
   });
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto(url);
+  await disk(page, 'private.json', fixture);
   return { page, context };
 }
-async function importData(page, data = fixture) {
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'private.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(data)),
-  });
-  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
-}
+async function openFixture(page, data = fixture) { await openFile(page, data); }
 async function dumpDb(page) {
   return page.evaluate(
     () =>
@@ -189,27 +146,7 @@ async function dumpDb(page) {
       }),
   );
 }
-async function currentData(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const req = indexedDB.open('finerra-local-db');
-        req.onsuccess = () => {
-          const db = req.result;
-          const read = db
-            .transaction('finerra-kv')
-            .objectStore('finerra-kv')
-            .get('finerra:fallback-working-copy:v1');
-          read.onsuccess = () => {
-            db.close();
-            resolve(read.result?.data);
-          };
-          read.onerror = () => reject(read.error);
-        };
-        req.onerror = () => reject(req.error);
-      }),
-  );
-}
+async function currentData(page) { return JSON.parse(await disk(page)); }
 async function closeToGate(page) {
   await page.getByRole('button', { name: /File status and actions/ }).click();
   await page.getByRole('menuitem', { name: /Close \/ Switch file/ }).click();
@@ -223,16 +160,11 @@ async function goTab(page, name) {
   await page.getByRole('heading', { name, exact: true }).waitFor();
 }
 try {
-  // Entry point, real browser data, and a linked file are kept outside preview.
-  for (const linked of [false, true]) {
-    const { page, context } = await makePage({ linked });
-    if (linked) {
-      await page.getByRole('button', { name: /Open existing file/ }).click();
-      await page
-        .getByRole('heading', { name: 'Overview', exact: true })
-        .waitFor();
-    } else await importData(page);
-    if (!linked) {
+  // Both untouched and successfully edited linked files stay isolated from preview.
+  for (const edited of [false, true]) {
+    const { page, context } = await makePage();
+    await openFixture(page);
+    if (edited) {
       await page
         .getByRole('button', { name: 'Update balances', exact: true })
         .click();
@@ -246,9 +178,10 @@ try {
     }
     await closeToGate(page);
     const before = await dumpDb(page);
+    const diskBefore = await disk(page);
     const stateBefore = await page.evaluate(() => ({
       reads: window.__fileReads,
-      content: window.__fileContent,
+
       writes: window.__writes,
     }));
     await page.getByRole('button', { name: 'Try demo', exact: true }).click();
@@ -269,29 +202,21 @@ try {
         .count(),
       0,
     );
-    if (!linked)
-      assert(
-        await page.evaluate(() => {
-          const event = new Event('beforeunload', { cancelable: true });
-          window.dispatchEvent(event);
-          return event.defaultPrevented;
-        }),
-        'The real dirty-copy unload guard must remain active in preview',
-      );
     await page.keyboard.press('Control+s');
     await page.keyboard.press('Meta+s');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     assert.deepEqual(
       await page.evaluate(() => ({
         reads: window.__fileReads,
-        content: window.__fileContent,
+
         writes: window.__writes,
       })),
       stateBefore,
     );
+    assert.equal(await disk(page), diskBefore);
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Exit demo', exact: true }).click();
-    await page.getByRole('button', { name: /Resume current file/ }).waitFor();
+    await page.getByRole('button', { name: /Continue with this file/ }).waitFor();
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Try demo', exact: true }).click();
     await page
@@ -309,7 +234,7 @@ try {
     assert.equal(await page.evaluate(() => window.__fileReads), 0);
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Exit demo', exact: true }).click();
-    // A reload discards the in-memory live session; boot may resume the saved copy.
+    // A reload discards the live session; boot reopens only a persistable file handle.
     await page
       .getByRole('heading', { name: /Overview|Open or create/ })
       .first()
@@ -322,7 +247,7 @@ try {
     assert.equal(await page.evaluate(() => window.__writes), 0);
     await context.close();
     mark(
-      `demo-isolation-${linked ? 'linked-file' : 'browser-copy'}-refresh-shortcuts-exit`,
+      `demo-isolation-${edited ? 'edited-file' : 'linked-file'}-refresh-shortcuts-exit`,
     );
   }
   // Both locales/themes and compact screens: preview, real forms, disclosures.
@@ -367,7 +292,7 @@ try {
             exact: true,
           })
           .click();
-        await importData(page);
+        await openFixture(page);
         await goTab(page, 'Wealth');
         await page
           .getByRole('button', { name: 'Private deposit', exact: true })
@@ -430,7 +355,7 @@ try {
       }
   mark(`responsive-${configurations}-locale-theme-screen-configurations`);
   const { page, context } = await makePage();
-  await importData(page);
+  await openFixture(page);
   await page
     .getByText('Latest balance recorded: Dec 15, 2026', { exact: true })
     .waitFor();
@@ -513,14 +438,13 @@ try {
   const latest = JSON.stringify(await currentData(other));
   await save.click();
   await page
-    .getByText(/Could not save|could not be saved|failed/i)
-    .first()
+    .getByRole('heading', { name: 'Recovery copy', exact: true })
     .waitFor();
   assert.equal(JSON.stringify(await currentData(other)), latest);
   await context.close();
   mark('stale-other-tab-save-cannot-overwrite-newer-copy');
   const sameTab = await makePage();
-  await importData(sameTab.page);
+  await openFixture(sameTab.page);
   await sameTab.page
     .getByRole('button', { name: 'Update balances', exact: true })
     .click();
@@ -551,62 +475,40 @@ try {
   );
   await sameTab.context.close();
   mark('same-tab-mutation-blocks-stale-balance-form');
-  // Storage failure must remain truthful after import and after downloading.
+  // Failed file write plus unavailable recovery storage never permits browser editing.
   const volatile = await makePage({ blockedIdb: true });
-  await importData(volatile.page);
-  await volatile.page
-    .getByRole('button', { name: 'Update balances', exact: true })
-    .click();
+  await openFixture(volatile.page);
+  await volatile.page.evaluate(() => { window.__fileTest.failWrite = true; });
+  const originalDisk = await disk(volatile.page);
+  await volatile.page.getByRole('button', { name: 'Update balances', exact: true }).click();
   await volatile.page.locator('#bulk-input-cash').fill('260');
-  await volatile.page
-    .getByRole('button', { name: 'Save balances', exact: true })
-    .click();
-  await volatile.page
-    .getByRole('heading', { name: 'Update balances', exact: true })
-    .waitFor({ state: 'hidden' });
-  await closeToGate(volatile.page);
-  assert(
-    await volatile.page
-      .getByRole('button', { name: 'Try demo', exact: true })
-      .isDisabled(),
-  );
-  await volatile.page
-    .getByText(
-      /Save or download a backup of your current changes before trying the demo/,
-    )
-    .waitFor();
-  assert(
-    await volatile.page.evaluate(() => {
-      const event = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    }),
-  );
-  await volatile.page
-    .getByRole('button', { name: /Resume current file/ })
-    .click();
-  mark('volatile-unsaved-copy-blocks-demo-and-retains-unload-protection');
-
-  await volatile.page
-    .getByRole('button', {
-      name: /File status and actions \(Not saved in browser\)/,
-    })
-    .waitFor();
-  const download = volatile.page.waitForEvent('download');
-  await volatile.page.keyboard.press('Control+s');
-  await download;
-  await volatile.page
-    .getByRole('button', {
-      name: /File status and actions \(Not saved in browser\)/,
-    })
-    .waitFor();
-  await closeToGate(volatile.page);
-  await volatile.page.getByText('Keep this tab open and download a backup. Browser storage could not preserve your changes.', { exact: true }).waitFor();
-  assert.equal(await volatile.page.getByText('A browser copy is saved. Download a backup to keep a separate file.', { exact: true }).count(), 0);
+  await volatile.page.getByRole('button', { name: 'Save balances', exact: true }).click();
+  await volatile.page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
+  assert(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).isDisabled());
+  assert(await volatile.page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;
+  }));
+  assert.equal(await volatile.page.getByRole('button', { name: 'Update balances', exact: true }).count(), 0);
+  assert.equal(await volatile.page.getByRole('button', { name: /Continue with this file|Resume current file/ }).count(), 0);
+  const recovered = await downloadText(volatile.page, volatile.page.getByRole('button', { name: 'Download recovery JSON', exact: true }));
+  assert(JSON.parse(recovered).snapshots.some(s => s.accountId === 'cash' && s.balance === 260));
+  assert.equal(await disk(volatile.page), originalDisk);
+  assert(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).isDisabled());
+  await volatile.page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
+  assert.equal(await volatile.page.getByRole('button', { name: /File status.*Saved/ }).count(), 0);
   await volatile.context.close();
-  mark('volatile-import-backup-and-switch-never-claim-saved-in-browser');
+  mark('volatile-failed-file-save-blocks-editing-demo-unload-and-download-never-claims-saved');
+  const unsupported = await makePage({ linked: false });
+  assert(await unsupported.page.getByRole('button', { name: 'Open existing file', exact: true }).isDisabled());
+  assert(await unsupported.page.getByRole('button', { name: 'Create new file', exact: true }).isDisabled());
+  assert.equal(await unsupported.page.locator('input[type=file]').count(), 0);
+  await unsupported.page.getByRole('button', { name: 'Try demo', exact: true }).click();
+  await unsupported.page.getByRole('heading', { name: 'Read-only demo', exact: true }).waitFor();
+  assert.equal(await unsupported.page.getByRole('button', { name: 'Update balances', exact: true }).count(), 0);
+  await unsupported.context.close();
+  mark('unsupported-browser-has-demo-without-browser-edit-fallback');
   const empty = await makePage();
-  await importData(empty.page, { ...fixture, accounts: [], snapshots: [] });
+  await openFixture(empty.page, { ...fixture, accounts: [], snapshots: [] });
   await empty.page
     .getByText('No balances recorded yet', { exact: true })
     .waitFor();
@@ -616,7 +518,7 @@ try {
   await empty.context.close();
   mark('empty-overview-does-not-invent-recency-or-growth');
   const money = await makePage();
-  await importData(money.page);
+  await openFixture(money.page);
   await money.page
     .getByRole('button', { name: 'Open settings', exact: true })
     .click();
