@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 20 — File-only editing (Complete)
+**Current Phase:** Phase 21 — CI standardization (verified locally; publication pending)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-29
@@ -59,12 +59,15 @@
 - [x] **Phase 16: Erra Design System Alignment** — Shared neutral tokens, `1200px` container, `82px` header, `50px` pill nav, floating mobile dock, `52px` table rows, `560px` forms, viewport-clamped dropdowns, and `docs/DESIGN.md`.
 - [x] **Phase 17: Erra Standard Conformance** — Upgraded `vitest` to `^5.1.2`, added fail-closed exact raw UTF-8 baseline checks + exclusive staging + readback verification + `DiskWriteErrorBanner`, safe refresh/resume (`finerra-active-tab`), centered `560px` Welcome/Switch gate, `min-[960px]:` breakpoint, `y=128px` / `min-h-[156px]` KPIs, `scripts/check-quality.mjs`, `scripts/verify-browser.mjs`, and synced docs.
 - [x] **Phase 18: v1.5.0 Data Safety & Security Hardening** — Single-transaction atomic IndexedDB working copies (`runAtomic`, `StaleWorkingCopyError`, `PREVIOUS_WORKING_COPY_KEY`), delayed-save epoch/seq guard, validate-before-mutate imports + 560px `ReplaceDocumentDialog`, zero-write Close/Resume, `NonEmptyTargetFileError` on Create/Save As New, non-destructive `legacy.ts` FINANS migration, strict RFC 8259 duplicate-key scanner + duplicate-ID/orphan-ref validation + Zod `jitless: true`, `assetsInlineLimit: 0` font files, exact cache-name ownership, CSP assertions & CI `verify:browser` gate.
-
 - [x] **Phase 19: Comfort & Clarity** — Isolated read-only demo using actual pages; explicit exit and refresh marker; tier examples; progressive account details/history; selected balance updates, historical-note baseline and stale-form guards; actual record recency/coverage; plain-language Self-Debt, currency and save status. Schema, financial formulas and storage adapters unchanged.
-
 - [x] **Phase 20: File-only editing** — Native Create/Open and verified writes only; unsupported browsers have read-only demo/recovery downloads. Legacy clean/dirty drafts are recovery-only. Exact-CAS recovery archive preserves original/previous records, Save As rejects nonempty targets, failed writes block editing, and retries recheck recovery ownership before stream/close. File lifecycle docs and agents updated.
 
-## Verification Snapshot
+## CI standardization (local implementation; publication pending)
+- Added the shared `CI / verify` gate for PRs to main, main pushes and manual checks; Pages upload/deploy is restricted to successful current-main push runs. Manual/PR runs cannot deploy; build token is read-only and deployments are serialized separately.
+- Pinned Node/npm, runner, action commits and lockfile Chromium selection; preserved all existing app-specific checks behind `npm run verify:ci`. See [CI contract](CI.md) for local setup, historical-build checks, limitations and maintainer-required branch protection.
+- Full `npm run verify:ci` passes on Node 22.24.0/npm 10.9.9: 162 unit tests, production build, 16 original browser groups, 12 UX groups/12 viewport-theme-language configurations, and 6 file-only groups using official Chromium headless shell 161.0.8219.4. Workflow event/permission/rerun tests pass; actionlint passes except its unsupported `queue: max` key, checked against current GitHub docs. Hosted Ubuntu/Pages execution remains pending; no remote publication or settings changed.
+
+## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files.
 - Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.
 - Actual previous-build tree `090137128c7ea57c1edbbf03a342341661fe8cc6` -> current same-origin build: old browser edit retained, exact raw recovery download, verified new file, original/previous raw records retained.

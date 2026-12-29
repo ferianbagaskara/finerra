@@ -54,7 +54,7 @@ Your numbers stay inside your own `finance-data.json` file, which you can back u
 If you want to run Finerra on your own computer:
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run typecheck
 npm run lint
@@ -62,5 +62,9 @@ npm test
 npm run build
 npm run verify:browser
 ```
+
+## CI and releases
+
+The shared [Erra CI contract](docs/CI.md) covers the pinned toolchain, full local gate, pull-request checks, and main-only Pages deployment. Run `npm run verify:ci` after the documented setup. Required checks must still be enabled in repository settings by a maintainer.
 
 © 2026 Ferian Bagaskara. All rights reserved.
