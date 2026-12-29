@@ -14,7 +14,8 @@
     "verify:browser": "node scripts/verify-browser.mjs && node scripts/verify-ux.mjs && node scripts/verify-file-only.mjs",
     "verify:ux": "node scripts/verify-ux.mjs",
     "verify:file-only": "node scripts/verify-file-only.mjs",
-    "verify:upgrade": "node scripts/verify-file-upgrade.mjs"
+    "verify:upgrade": "node scripts/verify-file-upgrade.mjs",
+    "verify:ci": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:browser"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.2.5",
@@ -38,5 +39,6 @@
     "vite": "^6.3.5",
     "vite-plugin-pwa": "^1.0.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "npm@10.9.9"
 }
