@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ConnectionGate, WelcomeLoading } from './components/ConnectionGate';
 import { ReplaceDocumentDialog } from './components/ReplaceDocumentDialog';
 import { ToastContainer } from './components/ToastContainer';
+import { FileSaveAnnouncement } from './components/FileSaveAnnouncement';
 import type { Account, LiquidityTier, SelfDebtItem } from './engine/types';
 import {
   resolveAddTargetForTab,
@@ -216,12 +217,13 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
   });
 
   if (!isHydrated) {
-    return <WelcomeLoading />;
+    return <><FileSaveAnnouncement /><WelcomeLoading /></>;
   }
 
   if (!isDocumentOpen) {
     return (
       <>
+        <FileSaveAnnouncement />
         <ConnectionGate onTryDemo={onTryDemo} />
         <ReplaceDocumentDialog />
         <ToastContainer />
@@ -231,6 +233,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
 
   return (
     <>
+      <FileSaveAnnouncement />
       <Suspense
         fallback={<div className="min-h-screen bg-canvas" aria-busy="true" />}
       >

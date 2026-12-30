@@ -381,7 +381,7 @@ try {
 
   const fileTrigger = page.getByRole('button', { name: /File status and actions/i });
   await fileTrigger.click();
-  await page.getByRole('menuitem', { name: /Data & CSV exports/i }).click();
+  await page.getByRole('button', { name: /Data & CSV exports/i }).click();
   const exportModal = page.getByRole('dialog');
   await exportModal.waitFor();
   assert.equal(Math.round((await exportModal.boundingBox()).width), 560, 'DataExportsModal width');
@@ -392,11 +392,11 @@ try {
   // 5. Keyboard flows & popover coordination
   await fileTrigger.focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('menu').waitFor();
+  await page.getByRole('group',{name:'File actions',exact:true}).waitFor();
   const settingsBtn = page.getByRole('button', { name: /Open settings/i });
   await settingsBtn.focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+  await page.getByRole('group',{name:'Settings' }).waitFor();
   assert.equal(await fileTrigger.getAttribute('aria-expanded'), 'false', 'File menu must close when Settings opens');
   await page.keyboard.press('Escape');
   await settingsBtn.and(page.locator(':focus')).waitFor();
@@ -459,7 +459,7 @@ try {
       }
       if (width === 320 || width === 390) {
         await page.getByRole('button', { name: /Open settings/i }).click();
-        const popBox = await page.getByRole('dialog', { name: 'Settings' }).boundingBox();
+        const popBox = await page.getByRole('group',{name:'Settings' }).boundingBox();
         assert(popBox && popBox.x >= 0 && popBox.x + popBox.width <= width + 1, `Settings popover clipped at ${width}px`);
         await page.keyboard.press('Escape');
       }
@@ -478,7 +478,7 @@ try {
   assert.equal(await page.title(), 'Self-Debt · Finerra');
 
   await page.getByRole('button', { name: /File status and actions/i }).click();
-  await page.getByRole('menuitem', { name: /Close \/ Switch file/i }).click();
+  await page.getByRole('button', { name: /Close \/ Switch file/i }).click();
   const switchH1 = page.getByRole('heading', { name: /Close or switch file/i });
   await switchH1.waitFor();
   await switchH1.and(page.locator(':focus')).waitFor();
@@ -655,7 +655,7 @@ try {
 
   await fsPage.getByRole('button', { name: /Open existing file/i }).click();
   await fsPage.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
-  await fsPage.getByRole('button', { name: /File status and actions \(Saved to file\)/i }).waitFor();
+  await fsPage.getByRole('button', { name: /^Saved to file\. File status and actions$/i }).waitFor();
 
   const addFsAccount = async name => {
     await fsPage.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();

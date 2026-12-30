@@ -14,7 +14,9 @@ const builtHtml=readFileSync(new URL('../../dist/index.html',import.meta.url),'u
 assert(builtHtml.indexOf('Content-Security-Policy')>=0 && builtHtml.indexOf('Content-Security-Policy')<builtHtml.indexOf('theme-init.js'), 'Prepaint script must execute after CSP declaration');
 const errors = [];
 let groups = 0;
-const fixture = { schemaVersion: 1, meta: { revision: 1, updatedAt: '2026-12-28T00:00:00.000Z', currency: 'IDR' }, accounts: [], snapshots: [], selfDebtItems: [] };
+// KPI geometry contract is for the populated workspace; the empty-file
+// onboarding card is covered independently by verify:a11y.
+const fixture = { schemaVersion: 1, meta: { revision: 1, updatedAt: '2026-12-28T00:00:00.000Z', currency: 'IDR' }, accounts: [{ id: 'erra-geometry-cash', name: 'Synthetic cash', tier: 'full_liquid' }], snapshots: [{ id: 'erra-geometry-snap', accountId: 'erra-geometry-cash', date: '2026-12-28', balance: 100 }], selfDebtItems: [] };
 function pass(message) { groups++; console.log(`[PASS] ${message}`); }
 async function makeContext(options = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
@@ -83,6 +85,7 @@ try {
     assert(welcomeRect.width<=560.5 && welcomeRect.x>=0 && welcomeRect.x+welcomeRect.width<=width+.5);
     await page.evaluate(()=>document.fonts.ready);
     await openFile(page,fixture,'erra-synthetic.json');
+    assert.equal(await page.getByRole('heading',{name:'Your file is ready',exact:true}).count(),0,'Populated geometry fixture has no empty-file onboarding');
     const nav=page.locator(desktop?'nav[aria-label="Primary navigation"]':'nav').filter({visible:true});
     const overview=nav.getByRole('button',{name:'Overview',exact:true});
     const measure=await page.evaluate(()=>{
@@ -103,7 +106,7 @@ try {
     assert(!measure.overflow); assert(measure.font.includes('Plus Jakarta Sans')); assert(measure.labels.every(l=>l.scroll<=l.client+1),'No truncated mobile nav labels');
     for(const surface of [measure.canvas,measure.surface]) {assert(ratio(rgb(measure.muted),rgb(surface))>=4.5);assert(ratio(rgb(measure.focus),rgb(surface))>=3);assert(ratio(rgb(measure.border),rgb(surface))>=3);}
     if(width===320) {const status=page.getByRole('button',{name:/File status and actions/});assert.equal(await status.evaluate(e=>getComputedStyle(e).fontSize),'12px');}
-    const settings=page.getByRole('button',{name:'Open settings'});await settings.click();const preferences=page.getByRole('dialog',{name:'Settings'});await preferences.waitFor();
+    const settings=page.getByRole('button',{name:'Open settings'});await settings.click();const preferences=page.getByRole('group',{name:'Settings'});await preferences.waitFor();
     const preferenceTargets=await preferences.getByRole('button').evaluateAll(buttons=>buttons.map(e=>e.getBoundingClientRect().height));assert(preferenceTargets.every(h=>h>=(desktop?40:44)));
     await page.keyboard.press('Escape');await settings.and(page.locator(':focus')).waitFor();
     await overview.focus();await page.keyboard.press('Tab');const focus=await page.evaluate(()=>{const e=document.activeElement,c=getComputedStyle(e);return {width:c.outlineWidth,style:c.outlineStyle,offset:c.outlineOffset};});assert.deepEqual(focus,{width:'2px',style:'solid',offset:'2px'});
@@ -114,7 +117,7 @@ try {
     await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await addAccount.and(page.locator(':focus')).waitFor({timeout:2000});
     if(width===390 || width===1440) {
       const trigger=page.getByRole('button',{name:/File status and actions/});await trigger.click();
-      await page.getByRole('menuitem',{name:/Data & CSV exports/}).click();await dialog.waitFor();
+      await page.getByRole('button',{name:/Data & CSV exports/}).click();await dialog.waitFor();
       await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await trigger.and(page.locator(':focus')).waitFor({timeout:2000});
       const bulk=page.getByRole('button',{name:'Update balances',exact:true});await bulk.click();await dialog.waitFor();
       await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await bulk.and(page.locator(':focus')).waitFor({timeout:2000});

@@ -57,7 +57,7 @@ async function save(p) {
 }
 async function backup(p) {
   await p.page.getByRole('button',{name:/File status and actions/}).click();
-  return downloadText(p.page,p.page.getByRole('menuitem',{name:'Download backup JSON',exact:true}));
+  return downloadText(p.page,p.page.getByRole('button',{name:'Download backup JSON',exact:true}));
 }
 async function open(p, raw) {
   assert.equal(await kv(p.page,journal),undefined,'Fresh profile must have no emergency journal');
@@ -127,7 +127,7 @@ try {
   assert.deepEqual(result.extension,fixture.extension);
   // Open the returned bytes in the original installation via the real switch flow.
   await a.page.getByRole('button',{name:/File status and actions/}).click();
-  await a.page.getByRole('menuitem',{name:'Close / Switch file',exact:true}).click();
+  await a.page.getByRole('button',{name:'Close / Switch file',exact:true}).click();
   await a.page.getByRole('heading',{name:'Close or switch file',exact:true}).waitFor();
   await disk(a.page,file,roundTrip);
   await openFile(a.page,undefined,file);

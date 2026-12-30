@@ -141,6 +141,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const debtTotals = useMemo(() => computeSelfDebtTotals(debtViews), [debtViews]);
   const debtPreview = useMemo(() => selectSelfDebtPreview(debtViews, 3), [debtViews]);
 
+  const firstEmpty = accounts.length === 0 && snapshots.length === 0 && selfDebtItems.length === 0 && Boolean(onOpenAddAccount);
   const recency = balanceRecency(summary);
   const momPositive = summary.momPercent !== null && summary.momPercent >= 0;
   const deltaPositive = summary.momDelta !== null && summary.momDelta >= 0;
@@ -153,6 +154,19 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             {t.nav.overview}
           </h1>
         </div>
+
+        {firstEmpty && (
+          <section aria-labelledby="first-file-title" className="flex flex-col items-stretch gap-3 rounded-2xl sm:flex-row sm:items-center sm:justify-between border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
+            <div className="min-w-0 flex-1">
+              <h2 id="first-file-title" className="text-[16px] font-semibold text-ink-primary">{t.overview.firstFileTitle}</h2>
+              <p className="mt-1 text-[13px] text-ink-muted">{t.overview.firstFileHelp}</p>
+            </div>
+            <button type="button" onClick={onOpenAddAccount} className="inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary hover:bg-subtle sm:w-auto sm:shrink-0 min-[960px]:min-h-erra-control-desktop">
+              <Plus className="size-erra-icon shrink-0" aria-hidden="true" />
+              {t.overview.addFirstAccount}
+            </button>
+          </section>
+        )}
 
         {/* 3 KPI Cards */}
         <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -264,11 +278,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
               {t.overview.noSnapshotsDesc}
             </p>
-            {accounts.length === 0 && onOpenAddAccount ? (
+            {accounts.length === 0 && onOpenAddAccount && !firstEmpty ? (
               <button
                 type="button"
                 onClick={onOpenAddAccount}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                className="mt-4 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.overview.addFirstAccount}
@@ -277,7 +291,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenBulkUpdate}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                className="mt-4 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.shell.updateBalances}
@@ -351,7 +365,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('wealth')}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
+              className="inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -361,11 +375,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           {accounts.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
               <p className="text-[13px] text-ink-muted">{t.overview.noAccountsYet}</p>
-              {onOpenAddAccount && (
+              {onOpenAddAccount && !firstEmpty && (
                 <button
                   type="button"
                   onClick={onOpenAddAccount}
-                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                  className="mt-3 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.overview.addFirstAccount}
@@ -441,7 +455,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('self_debt')}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
+              className="inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -455,7 +469,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddPurchase}
-                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                  className="mt-3 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.overview.addFirstPurchase}

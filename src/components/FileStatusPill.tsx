@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import { useHeaderDisclosure } from './useHeaderDisclosure';
+import { fileSaveStatusLabel } from './FileSaveAnnouncement';
 import {
   ChevronDown,
   Download,
@@ -39,15 +41,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const closeActiveDocument = useFinerraStore((s) => s.closeActiveDocument);
   const pushToast = useFinerraStore((s) => s.pushToast);
 
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (onOpenChange) onOpenChange(next);
-    else setInternalOpen(next);
-  };
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, closeAndRestore, panelId, containerRef, triggerRef } = useHeaderDisclosure(controlledOpen, onOpenChange);
 
   const isVolatile = hasUnpersistedEdits || !isPersistentKvAvailable();
   const isConnected = fileConnectionStatus === 'connected';
@@ -55,34 +49,6 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const hasError = diskWriteError !== null || conflict !== null;
   const hasUnsavedFallback =
     !isConnected && isDirty && !hasError && !needsPermission;
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
 
   const status = deriveFileSaveStatus(
     {
@@ -95,14 +61,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
     },
     isPersistentKvAvailable(),
   );
-  const statusLabel = {
-    saving: t.filePill.saving,
-    error: t.filePill.saveError,
-    reconnect: t.filePill.reconnect,
-    disk: t.fileOnly.savedFile,
-    temporary: t.comfort.temporaryCopy,
-    browser: t.fileOnly.recoveryTitle,
-  }[status];
+  const statusLabel = fileSaveStatusLabel(t, status);
 
   const statusSubtitle = (() => {
     if (diskWriteError)
@@ -128,7 +87,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   })();
 
   const handleDownloadBackup = () => {
-    setOpen(false);
+    closeAndRestore();
     try {
       exportJsonBackup();
     } catch {
@@ -143,14 +102,14 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   };
 
   const handleRetryDiskSave = () => {
-    setOpen(false);
+    closeAndRestore();
     void retryDiskSave().catch(() => {
       pushToast(t.banners.overwriteFailed, 'error');
     });
   };
 
   const handleReconnect = () => {
-    setOpen(false);
+    closeAndRestore();
     void regrantFilePermission().catch(() => {
       pushToast(t.dataExports.reconnectFailed, 'error');
     });
@@ -167,10 +126,10 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         ref={triggerRef}
         type="button"
         aria-label={t.filePill.menuAria(statusLabel)}
-        aria-haspopup="menu"
+        aria-controls={panelId}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[960px]:h-erra-control-desktop min-[960px]:px-3 min-[960px]:text-[13px] min-[960px]:whitespace-nowrap"
+        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[60rem]:h-erra-control-desktop min-[60rem]:px-3 min-[60rem]:text-[13px] min-[60rem]:whitespace-nowrap"
       >
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
@@ -183,12 +142,14 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         />
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          aria-label={t.filePill.menuAria(fileName)}
-          className="fixed right-4 top-[4.75rem] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border-hairline bg-elevated p-2 min-[960px]:absolute min-[960px]:top-full min-[960px]:right-0 min-[960px]:mt-2"
+      <div
+          id={panelId}
+          hidden={!open}
+          role="group"
+          aria-label={t.filePill.actionsTitle}
+          className="erra-header-disclosure-panel z-50 rounded-2xl border border-border-hairline bg-elevated p-[8px]"
         >
+          {open && <>
           <div className="border-b border-border-hairline px-3 py-2">
             <p className="truncate text-[13px] font-semibold text-ink-primary">
               {fileName}
@@ -206,9 +167,8 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
             {needsPermission && (
               <button
                 type="button"
-                role="menuitem"
                 onClick={handleReconnect}
-                className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
+                className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[60rem]:min-h-erra-control-desktop"
               >
                 <FolderOpen
                   className="h-4 w-4 shrink-0 text-ink-muted"
@@ -227,9 +187,8 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
               !isSaving && (
                 <button
                   type="button"
-                  role="menuitem"
                   onClick={handleRetryDiskSave}
-                  className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
+                  className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[60rem]:min-h-erra-control-desktop"
                 >
                   <RefreshCw
                     className="h-4 w-4 shrink-0 text-ink-muted"
@@ -245,9 +204,8 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
 
             <button
               type="button"
-              role="menuitem"
               onClick={handleDownloadBackup}
-              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[60rem]:min-h-erra-control-desktop"
             >
               <Download
                 className="h-4 w-4 shrink-0 text-ink-muted"
@@ -258,9 +216,8 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
 
             <button
               type="button"
-              role="menuitem"
               onClick={handleExportCsv}
-              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[60rem]:min-h-erra-control-desktop"
             >
               <FileSpreadsheet
                 className="h-4 w-4 shrink-0 text-ink-muted"
@@ -273,16 +230,15 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
 
             <button
               type="button"
-              role="menuitem"
               onClick={handleCloseSwitch}
-              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:min-h-erra-control-desktop"
+              className="flex min-h-erra-control-touch w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[60rem]:min-h-erra-control-desktop"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t.filePill.closeSwitchFile}</span>
             </button>
           </div>
+          </>}
         </div>
-      )}
     </div>
   );
 };

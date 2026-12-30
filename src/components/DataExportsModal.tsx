@@ -1,5 +1,5 @@
 import React from 'react';
-import { NativeSelect } from './NativeSelect';
+import { CurrencySelect } from './CurrencySelect';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDialogFocusReturn } from './useDialogFocusReturn';
 import {
@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CURRENCY_LIST,
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
@@ -115,7 +114,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                 >
                   {t.dataExports.currencyHeading}
                 </label>
-                <NativeSelect
+                <CurrencySelect
                   id="data-exports-currency"
                   aria-label={t.dataExports.currencySelectAria}
                   value={currency}
@@ -126,13 +125,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                     );
                   }}
                   className="min-h-erra-control-touch cursor-pointer rounded-xl border border-control-border bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate min-[960px]:min-h-erra-control-desktop"
-                >
-                  {CURRENCY_LIST.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.symbol}
-                    </option>
-                  ))}
-                </NativeSelect>
+                 />
               </div>
               <p className="text-[11px] text-ink-muted">{t.dataExports.currencyHelper}</p>
             </section>
