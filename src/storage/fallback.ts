@@ -478,7 +478,7 @@ export function exportPreservedIncompatibleCopy(
 /**
  * Reads and strictly validates a JSON `File` without touching IndexedDB:
  * enforces the 10 MiB cap, strict UTF-8 decoding (rejecting invalid byte
- * sequences), duplicate-key rejection, and schemaVersion 1 validation.
+ * sequences), duplicate-key rejection, and schemaVersion 1 or 2 validation.
  */
 export async function readFinerraJsonFile(
   file: Pick<File, 'text' | 'name'> & {

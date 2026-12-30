@@ -58,11 +58,12 @@ const TAB_KEYS: Record<string, FinerraTab> = {
   '1': 'overview',
   '2': 'wealth',
   '3': 'self_debt',
-  '4': 'insights',
+  '4': 'insights', // retain existing shortcut
+  '5': 'self_plan',
 };
 
-export function resolveAddTargetForTab(tab: FinerraTab): 'account' | 'self_debt' {
-  return tab === 'self_debt' ? 'self_debt' : 'account';
+export function resolveAddTargetForTab(tab: FinerraTab): 'account' | 'self_debt' | 'self_plan' {
+  return tab === 'self_debt' || tab === 'self_plan' ? tab : 'account';
 }
 
 export interface ShortcutKeyEventLike {

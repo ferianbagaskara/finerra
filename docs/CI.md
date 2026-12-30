@@ -48,7 +48,7 @@ builds a deliberately different baseline under `.local`, not another deployment.
 
 | App | `verify:ci` preserves |
 | --- | --- |
-| Finerra | Offline `check:erra` exact token pin and `check:release` version/lock/changelog; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption, border roles, changed-only balance updates, inline snapshot integrity, financial form integrity, independent-profile portability, welcome geometry and guarded file journeys, large-fixture correctness smoke); `verify:a11y` deterministic native keyboard/reflow/first-use/recovery checks |
+| Finerra | Offline `check:erra` exact token pin and `check:release` version/lock/changelog; typecheck; quality/security/CSP/anti-slop lint; unit tests; build; all `verify:browser` suites (original, UX, file-only, Erra adoption, border roles, changed-only balance updates, inline snapshot integrity, financial form integrity, Self-Plan v2/atomic conversion/navigation, independent-profile portability, welcome geometry and guarded file journeys, large-fixture correctness smoke); `verify:a11y` deterministic native keyboard/reflow/first-use/recovery checks |
 | Gimerra | Typecheck; ESLint; unit tests; JSON fixture; anti-slop; build; all app-specific `test:browser` suites, including AI resume, UX, file-only and inline editing |
 | Filmerra | Existing `verify` (typecheck, ESLint, unit, JSON fixtures, anti-slop, build), then all app-specific `check:shell` scripts, including migration/upgrade, inline editing and file safety |
 
@@ -60,7 +60,7 @@ while developing, then run the complete gate before asking to merge. Static gate
 The default gate preserves the existing upgrade/recovery coverage. It does not
 pretend to have tested every historical public release. Finerra's optional
 `FINERRA_PREVIOUS_DIST=/path/to/old/dist npm run verify:upgrade` specifically needs
-the retained **pre-file-only browser-editing build**, not today's PR base. For Erra/theme adoption, `FINERRA_PRE_ERRA_DIST=/path/to/previous/dist npm run verify:browser` instead uses the actual prior file-only production build, checking theme and unchanged file through the same origin. Filmerra
+the retained **pre-file-only browser-editing build**, not today's PR base. The actual Self-Plan compatibility check uses `FINERRA_SELF_PLAN_PREVIOUS_DIST=/path/to/previous/dist npm run verify:self-plan-upgrade` for the preceding v1 file-only build and verifies the same profile, raw v1 preservation, explicit v2 plan save, refusal by the old build and exact v2 reopen. For Erra/theme adoption, `FINERRA_PRE_ERRA_DIST=/path/to/previous/dist npm run verify:browser` instead uses the actual prior file-only production build, checking theme and unchanged file through the same origin. Filmerra
 also retains its `FILMERRA_V1_DIST`, `FILMERRA_PRE_STANDARD_DIST`,
 `FILMERRA_PRE_SAFETY_DIST` and `FILMERRA_PRE_FILE_ONLY_DIST` options for the matching
 historical fixtures. Run applicable actual-old-build checks for storage/schema

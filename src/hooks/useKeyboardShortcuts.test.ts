@@ -109,10 +109,18 @@ describe('resolveAddTargetForTab', () => {
     expect(resolveAddTargetForTab('overview')).toBe('account');
     expect(resolveAddTargetForTab('wealth')).toBe('account');
     expect(resolveAddTargetForTab('self_debt')).toBe('self_debt');
+    expect(resolveAddTargetForTab('self_plan')).toBe('self_plan');
   });
 });
 
 describe('handleShortcutKeyEvent', () => {
+  it('keeps the Insights shortcut and adds a separate Self-Plan shortcut', () => {
+    const opts = makeOptions();
+    expect(handleShortcutKeyEvent(makeKeyEvent({ key: '4' }), opts)).toBe(true);
+    expect(handleShortcutKeyEvent(makeKeyEvent({ key: '5' }), opts)).toBe(true);
+    expect(opts.onSelectTab).toHaveBeenNthCalledWith(1, 'insights');
+    expect(opts.onSelectTab).toHaveBeenNthCalledWith(2, 'self_plan');
+  });
   it('triggers onOpenAdd when pressing n/N on non-editable targets while enabled', () => {
     const opts = makeOptions({ activeTab: 'wealth' });
     const event = makeKeyEvent({ key: 'n' });

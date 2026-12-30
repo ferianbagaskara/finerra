@@ -6,6 +6,7 @@ import { AppShell } from './AppShell';
 import { OverviewPage } from '../pages/OverviewPage';
 import { WealthPage } from '../pages/WealthPage';
 import { SelfDebtPage } from '../pages/SelfDebtPage';
+import { SelfPlanPage } from '../pages/SelfPlanPage';
 import { InsightsPage } from '../pages/InsightsPage';
 
 function DemoPages({ onExit }: { onExit: () => void }) {
@@ -31,6 +32,7 @@ function DemoPages({ onExit }: { onExit: () => void }) {
       {activeTab === 'overview' && <OverviewPage />}
       {activeTab === 'wealth' && <WealthPage />}
       {activeTab === 'self_debt' && <SelfDebtPage />}
+      {activeTab === 'self_plan' && <SelfPlanPage />}
       {activeTab === 'insights' && <InsightsPage />}
     </AppShell>
   );

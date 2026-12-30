@@ -12,12 +12,12 @@ const FORBIDDEN_TERMS_RE =
   /amortiz|net worth|archived|liquidity journey|best month|option b bridge|web app/i;
 
 describe('createExampleFinanceData', () => {
-  it('validates against schemaVersion 1 across standard, month-end, and leap-day anchors', () => {
+  it('validates against schemaVersion 2 across standard, month-end, and leap-day anchors', () => {
     for (const anchor of ['2026-12-23', '2026-01-31', '2028-02-29']) {
       const data = createExampleFinanceData(anchor);
       const parsed = FinerraDataSchema.safeParse(data);
       expect(parsed.success).toBe(true);
-      expect(data.schemaVersion).toBe(1);
+      expect(data.schemaVersion).toBe(2);
       expect(data.meta.currency).toBe('IDR');
       expect(data.meta.updatedAt).toContain(anchor);
     }

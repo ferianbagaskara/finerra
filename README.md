@@ -1,6 +1,6 @@
 # Finerra — Financial with Luck
 
-Finerra is a local-first personal finance tracker for wealth, liquidity and cash-purchase self-debt. Your records live in a portable `finance-data.json` file you control, without an account or backend.
+Finerra is a local-first personal finance tracker for wealth, liquidity, purchase planning and cash-purchase self-debt. Your records live in a portable `finance-data.json` file you control, without an account or backend.
 
 **Live app:** [ferianbagaskara.github.io/finerra](https://ferianbagaskara.github.io/finerra/)
 
@@ -11,11 +11,12 @@ Finerra is a local-first personal finance tracker for wealth, liquidity and cash
 | **Overview** | Total recorded wealth, monthly balance change, top accounts and active purchases. |
 | **Wealth** | Accounts and history across Full Liquid (cash/banks), Semi-Liquid (flexible investments), and Non-Liquid (locked assets, with maturity reminders). |
 | **Self-Debt** | Spread the cost of a cash purchase over its useful life. The remaining cost counts down daily; it is not a loan, repayment schedule or deduction from wealth. |
+| **Self-Plan** | Plan purchases you have not bought yet, estimate total spending and 30-day useful-life cost. When bought, review the actual details and move it into Self-Debt. Plans never change actual wealth or Self-Debt. |
 | **Insights** | Wealth progression, monthly growth, purchase burn and active item trends over 6 months, 1 year or all history. |
 
 ## Getting started
 
-1. Open the [live app](https://ferianbagaskara.github.io/finerra/). Choose **Try demo** for an isolated, read-only tour through all four pages. It does not change your data.
+1. Open the [live app](https://ferianbagaskara.github.io/finerra/). Choose **Try demo** for an isolated, read-only tour through all five pages. It does not change your data.
 2. To edit your own data, use a desktop browser with native file-picker and write support (such as a compatible Chrome or Edge installation). Click **Open existing file** for your latest JSON, or select your currency and click **Create new file**. Choose the actual local file.
 3. Changes you explicitly save write directly to that file. After refresh, Finerra can resume a permitted linked file; otherwise choose **Continue with this file** or reconnect.
 4. If the required APIs are unavailable, Create/Open are disabled. The demo and recovery downloads still work. Use a supported browser to edit; there is no editable browser-copy fallback.
@@ -26,16 +27,19 @@ For an editable practice file, download the example JSON on the welcome screen a
 
 - **You own the file.** Finerra has no backend, login, remote fonts or analytics. It uses a strict browser security policy and does not transmit your file.
 - **Verify the save.** “Saved to file” means the actual disk content was checked after the write. Invalid or changed files, lost permission and failed writes stop editing rather than silently overwrite data.
+- **File compatibility.** Existing format-v1 files open without migration. Saving the first Self-Plan item creates format v2; older Finerra builds cannot open v2 files, even after plans are removed. Keep a separate v1 backup if needed and use the current app on every device. JSON backups include plans; existing CSV exports cover only actual balances and purchases.
 - **Keep a separate backup.** The file menu offers JSON backup and CSV exports. A rejected save may be preserved as **Recovery copy**; download it or save to a new, empty file. Downloading recovery is not saving the linked file, and older recovery copies remain separate.
 - **No automatic sync.** Edit from one device at a time. Confirm the file was saved, close/switch, then wait for external sync to finish or transfer the newest JSON manually. An older download is not the latest version. Concurrent/offline cloud-folder changes are not coordinated by Finerra.
 - **Browser-held document copies are recovery-only.** Existing legacy FINANS/browser copies may be exported without modifying the original. Browser-origin storage is shared among same-origin Pages paths; namespaces are not isolation. See [file safety](docs/FILE_SAFETY.md) for conflict, backup and migration details.
 
 ## Key features
 
+- **Plan before buying:** Find Self-Plan in More. Record estimated price, useful life, optional target date and details. Mark as purchased only after buying; review actual price/date/life and confirm to move the plan to Self-Debt in one verified save. No automatic account debit. Estimates use exact calendar days and are not bills or a savings schedule.
+
 - **Fast balance updates:** Press `U`, edit prefilled balances and review the changed count before saving. Unchanged/format-only balances do not create history. Exact-date notes can be corrected separately; a new dated note requires an actual balance change.
 - **Precise history and purchases:** Amounts entered in English or Bahasa Indonesia must be valid in that locale. Negative, malformed or unrepresentable values are rejected; existing imported precision is not rounded merely because you open or edit other fields. Initial/resale amounts may be genuinely blank, while explicit zero is deliberate. Moving a snapshot to an occupied date is refused.
 - **Useful finance context:** Overview uses recorded balances, not live bank values. Self-Debt monthly burn is a 30-day estimate; paid-off and early-closed purchases retain their domain-specific history.
-- **Privacy and ergonomic controls:** Light/dark mode, `Shift + H` or eye button to hide amounts, `1`–`4` navigation, and the file-status menu for save state/backup/Close & Switch. `Ctrl/Cmd + S` is available when editing a linked file.
+- **Privacy and ergonomic controls:** Light/dark mode, `Shift + H` or eye button to hide amounts, `1`–`5` navigation (4 Insights, 5 Self-Plan), and the file-status menu for save state/backup/Close & Switch. `Ctrl/Cmd + S` is available when editing a linked file.
 - **Currency and language:** EN/ID; IDR, USD, SGD, EUR, MYR, GBP, AUD and JPY. Changing currency relabels amounts, not exchange rates (100 stays 100). Displayed summaries use two decimals; editors preserve exact imported values.
 
 ## Development & verification

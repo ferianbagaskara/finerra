@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinerraData } from '../engine/types';
+import { getSelfPlanItems, withSelfPlanItems } from '../engine/selfPlan';
+import { computeSelfDebtTotals, evaluateSelfDebtItems } from '../engine/selfDebt';
 import { computeWealthSummary } from '../engine/wealth';
 import { SyncConflictError } from '../storage/conflictGuard';
-import { createEmptyFinanceData } from '../engine/schema';
+import { createEmptyFinanceData, MAX_FINERRA_FILE_BYTES } from '../engine/schema';
 import {
   FALLBACK_WORKING_COPY_KEY,
   PREVIOUS_WORKING_COPY_KEY,
@@ -99,6 +101,111 @@ function createMockHandle(
 }
 
 describe('useFinerraStore', () => {
+  it('saves plans only on explicit edits and moves a purchased plan into one actual record in one verified write', async () => {
+    const original = makeTestData(8);
+    const mock = createMockHandle(original);
+    const store = createFinerraStore({
+      kv: createMemoryKvStore(), host: { showOpenFilePicker: async () => [mock.handle] },
+      today: () => '2026-12-22',
+    });
+    await store.getState().openLocalFile();
+    expect(mock.getDiskData()).toEqual(original);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+    const before = store.getState().data;
+    const plan = await store.getState().createSelfPlan({ name: 'Monitor', estimatedPrice: 7200, usefulLifeMonths: 24, note: 'Work' }, before);
+    const planned = store.getState().data;
+    expect(mock.getDiskData()).toEqual(planned);
+    expect(planned.schemaVersion).toBe(2);
+    expect(getSelfPlanItems(planned)).toEqual([plan]);
+    expect(planned.accounts).toEqual(before.accounts);
+    expect(planned.snapshots).toEqual(before.snapshots);
+    expect(planned.selfDebtItems).toEqual(before.selfDebtItems);
+    expect(computeWealthSummary(planned.accounts, planned.snapshots, '2026-12-22')).toEqual(computeWealthSummary(before.accounts, before.snapshots, '2026-12-22'));
+    expect(computeSelfDebtTotals(evaluateSelfDebtItems(planned.selfDebtItems, '2026-12-22')).activeCount).toBe(0);
+    await store.getState().updateSelfPlan(plan.id, { estimatedPrice: 7200 }, planned);
+    expect(mock.createWritable).toHaveBeenCalledTimes(1);
+    const updated = await store.getState().updateSelfPlan(plan.id, { category: 'Workspace' }, planned);
+    const updatedDoc = store.getState().data;
+    expect(updated.category).toBe('Workspace');
+    const actual = { purchasePrice: 7000, boughtDate: '2026-12-20', usefulLifeMonths: 12 };
+    await expect(store.getState().purchaseSelfPlan(plan.id, actual, planned)).rejects.toThrow(/changed/i);
+    await expect(store.getState().purchaseSelfPlan(plan.id, { ...actual, boughtDate: '2027-01-01' }, updatedDoc)).rejects.toThrow();
+    expect(mock.createWritable).toHaveBeenCalledTimes(2);
+    const first = store.getState().purchaseSelfPlan(plan.id, actual, updatedDoc);
+    const duplicate = expect(store.getState().purchaseSelfPlan(plan.id, actual, updatedDoc)).rejects.toThrow();
+    await first;
+    await duplicate;
+    const purchased = mock.getDiskData();
+    expect(getSelfPlanItems(purchased)).toEqual([]);
+    expect(purchased.selfDebtItems).toHaveLength(1);
+    expect(purchased.selfDebtItems[0]).toMatchObject({
+      id: plan.id, purchasePrice: 7000, boughtDate: '2026-12-20', refreshDate: '2027-12-20',
+      category: 'Workspace', note: 'Work', convertedFromPlan: updated,
+    });
+    expect(purchased.accounts).toEqual(original.accounts);
+    expect(purchased.snapshots).toEqual(original.snapshots);
+    expect(mock.createWritable).toHaveBeenCalledTimes(3);
+    expect(purchased.meta.revision).toBe(original.meta.revision + 3);
+  });
+
+  it('rejects an over-limit plan change before disk write or invalid emergency copy', async () => {
+    const original = { ...createEmptyFinanceData(), extension: 'x'.repeat(MAX_FINERRA_FILE_BYTES - 1024) };
+    const mock = createMockHandle(original);
+    const kv = createMemoryKvStore();
+    const store = createFinerraStore({ kv, host: { showOpenFilePicker: async () => [mock.handle] } });
+    await store.getState().openLocalFile();
+    const baseline = store.getState().data;
+    await expect(store.getState().createSelfPlan({ name: 'Monitor', estimatedPrice: 100, usefulLifeMonths: 12, note: 'x'.repeat(2048) }, baseline)).rejects.toThrow(/10 MB/);
+    expect(store.getState().data).toBe(baseline);
+    expect(store.getState().isDirty).toBe(false);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toBeUndefined();
+    expect(mock.getDiskData()).toEqual(original);
+  });
+
+  it('rejects an oversized ordinary finance edit in v2 without invalid recovery or plan changes', async () => {
+    const original = withSelfPlanItems({ ...createEmptyFinanceData(), extension: 'x'.repeat(MAX_FINERRA_FILE_BYTES - 2048) }, [
+      { id: 'plan', name: 'Preserve', estimatedPrice: 10, usefulLifeMonths: 12 },
+    ]);
+    const mock = createMockHandle(original);
+    const kv = createMemoryKvStore();
+    const store = createFinerraStore({ kv, host: { showOpenFilePicker: async () => [mock.handle] } });
+    await store.getState().openLocalFile();
+    const baseline = store.getState().data;
+    await expect(store.getState().createSelfDebtItem({ name: 'Too large', purchasePrice: 100, boughtDate: '2026-12-22', refreshDate: '2027-12-22', note: 'x'.repeat(4096) }, baseline)).rejects.toThrow(/10 MB/);
+    expect(store.getState().data).toBe(baseline);
+    expect(store.getState().isDirty).toBe(false);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+    expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toBeUndefined();
+    expect(mock.getDiskData()).toEqual(original);
+  });
+
+  it('failed or externally stale conversion retains the last verified plan and one complete recovery proposal', async () => {
+    for (const stale of [false, true]) {
+      const plan = { id: 'plan-1', name: 'Desk', estimatedPrice: 123.456789, usefulLifeMonths: 24, extension: 'keep' };
+      const original = withSelfPlanItems(makeTestData(), [plan]);
+      const mock = createMockHandle(original);
+      const kv = createMemoryKvStore();
+      const store = createFinerraStore({ kv, host: { showOpenFilePicker: async () => [mock.handle] }, today: () => '2026-12-22', downloadTrigger: () => {} });
+      await store.getState().openLocalFile();
+      const baseline = store.getState().data;
+      if (stale) mock.setDiskData({ ...original, extension: 'external' });
+      else mock.createWritable.mockRejectedValueOnce(new Error('Disk unavailable'));
+      const raw = mock.getRaw();
+      await expect(store.getState().purchaseSelfPlan(plan.id, { purchasePrice: 100, boughtDate: '2026-12-22', usefulLifeMonths: 24 }, baseline)).rejects.toThrow();
+      expect(mock.getRaw()).toBe(raw);
+      expect(getSelfPlanItems(mock.getDiskData())).toEqual([plan]);
+      expect(mock.getDiskData().selfDebtItems).toEqual([]);
+      expect(store.getState().isDirty).toBe(true);
+      const recovery = JSON.parse(store.getState().downloadRecoveryCopy().content);
+      expect(getSelfPlanItems(recovery)).toEqual([]);
+      expect(recovery.selfDebtItems).toEqual([{ id: plan.id, name: plan.name, purchasePrice: 100, boughtDate: '2026-12-22', refreshDate: '2028-12-22', convertedFromPlan: plan }]);
+      expect(recovery.snapshots).toEqual(original.snapshots);
+      await expect(store.getState().purchaseSelfPlan(plan.id, { purchasePrice: 100, boughtDate: '2026-12-22', usefulLifeMonths: 24 }, baseline)).rejects.toThrow();
+      expect(mock.getRaw()).toBe(raw);
+    }
+  });
+
   it('keeps UI session state separate from persisted data and revision', () => {
     const store = createFinerraStore({
       kv: createMemoryKvStore(),

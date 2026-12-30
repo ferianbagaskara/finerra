@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { installFileHarness, disk, openFile } from '../browser/browser-file-helpers.mjs';
+import { installFileHarness, disk, openFile, navigateTab } from '../browser/browser-file-helpers.mjs';
 import { profiles, fixture } from './benchmark-fixtures.mjs';
 
 // Diagnostic only. Run against npm run build, no timing-based CI threshold.
@@ -50,7 +50,7 @@ try {
         timings.welcome=await measure(page,async()=>{await page.goto(url);await page.getByRole('button',{name:'Try demo',exact:true}).waitFor();});
         await disk(page,'benchmark.json',raw);
         timings.openOverview=await measure(page,()=>openFile(page,undefined,'benchmark.json'));
-        const destination=async name=>{await page.getByRole('button',{name,exact:true}).first().click();await page.getByRole('heading',{name,exact:true}).waitFor();};
+        const destination=async name=>{await navigateTab(page,name);};
         timings.wealth=await measure(page,()=>destination('Wealth'));
         timings.selfDebt=await measure(page,()=>destination('Self-Debt'));
         timings.insights=await measure(page,()=>destination('Insights'));

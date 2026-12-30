@@ -6,6 +6,7 @@ import {
 } from './currency';
 import { isValidISODate } from './dates';
 import type { FinerraData } from './types';
+import { isValidPlanLife, MAX_USEFUL_LIFE_MONTHS } from './selfPlan';
 
 // Disable Zod v4 JIT (`new Function`) BEFORE any schema is created so strict CSP
 // (`script-src 'self'`, no `'unsafe-eval'`) never triggers eval warnings.
@@ -251,14 +252,30 @@ const SelfDebtItemSchema = z
     },
   );
 
-export const FinerraDataSchema = z
-  .looseObject({
-    schemaVersion: z.literal(1),
-    meta: FinerraMetaSchema,
-    accounts: z.array(AccountSchema),
-    snapshots: z.array(SnapshotSchema),
-    selfDebtItems: z.array(SelfDebtItemSchema),
-  })
+const SelfPlanItemSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().refine((name) => name.trim().length > 0, 'Item name is required'),
+  estimatedPrice: z.number().finite().positive().max(MAX_FINERRA_AMOUNT),
+  usefulLifeMonths: z.number().int().min(1).max(MAX_USEFUL_LIFE_MONTHS),
+  targetDate: ISODateSchema.optional(),
+  category: z.string().optional(),
+  note: z.string().optional(),
+}).refine(
+  (item) => item.targetDate === undefined || isValidPlanLife(item.targetDate, item.usefulLifeMonths),
+  { path: ['targetDate'], message: 'Target date and useful life must form a valid date range' },
+);
+
+const financeFields = {
+  meta: FinerraMetaSchema,
+  accounts: z.array(AccountSchema),
+  snapshots: z.array(SnapshotSchema),
+  selfDebtItems: z.array(SelfDebtItemSchema),
+};
+
+export const FinerraDataSchema = z.discriminatedUnion('schemaVersion', [
+  z.looseObject({ schemaVersion: z.literal(1), ...financeFields }),
+  z.looseObject({ schemaVersion: z.literal(2), ...financeFields, selfPlanItems: z.array(SelfPlanItemSchema) }),
+])
   .superRefine((data, ctx) => {
     const accountIds = new Set<string>();
     data.accounts.forEach((acc, idx) => {
@@ -305,6 +322,19 @@ export const FinerraDataSchema = z
         selfDebtIds.add(item.id);
       }
     });
+    if (data.schemaVersion === 2) {
+      const planIds = new Set<string>();
+      data.selfPlanItems.forEach((item, idx) => {
+        if (planIds.has(item.id) || selfDebtIds.has(item.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['selfPlanItems', idx, 'id'],
+            message: `Duplicate or already purchased plan id "${item.id}"`,
+          });
+        }
+        planIds.add(item.id);
+      });
+    }
   });
 
 export function parseFinerraData(input: unknown): FinerraData {
@@ -319,7 +349,7 @@ export function safeParseFinerraData(input: unknown) {
  * Safely parses and validates untrusted JSON text from disk/drop/import:
  * enforces the 10 MB byte cap, rejects duplicate object keys, strips
  * prototype-pollution keys during parse, and validates strictly against the
- * schemaVersion 1 Zod schema (including ID uniqueness and cross-references).
+ * versioned (1 or 2) Zod schema (including ID uniqueness and cross-references).
  */
 export function parseUntrustedFinerraJson(
   rawText: string,

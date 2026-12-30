@@ -147,7 +147,7 @@ try {
   if(!baseline) {
     const active=await profile();
     const example=JSON.parse(await downloadText(active.page,active.page.getByRole('button',{name:'Download example data to test-drive',exact:true})));
-    assert.equal(example.schemaVersion,1);assert(example.accounts.length>0);assert.equal(await active.page.evaluate(()=>window.__writes),0);
+    assert.equal(example.schemaVersion,2);assert.equal(example.selfPlanItems.length,3);assert(example.accounts.length>0);assert.equal(await active.page.evaluate(()=>window.__writes),0);
     const selection=active.page.locator('main select');await selection.selectOption('USD');
     await active.page.getByRole('button',{name:active.n.create,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     const raw=await disk(active.page,'recovered.json');assert.equal(JSON.parse(raw).meta.currency,'USD');assert.equal(await active.page.evaluate(()=>window.__writes),1);

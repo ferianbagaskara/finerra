@@ -6,7 +6,7 @@ import { env } from 'node:process';
 import { URL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { installFileHarness, openFile, chooseFile, disk, kv, downloadText } from './browser-file-helpers.mjs';
+import { installFileHarness, openFile, chooseFile, disk, kv, downloadText, navigateTab } from './browser-file-helpers.mjs';
 
 function resolveChromiumPath() {
   const candidates = [
@@ -297,8 +297,7 @@ try {
   ];
   summary.metrics.desktop1440 = {};
   for (const tab of tabDefs) {
-    await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: tab.name, exact: true }).click();
-    await page.getByRole('heading', { name: tab.name, exact: true }).waitFor();
+    await navigateTab(page, tab.name, page.locator('nav[aria-label="Primary navigation"]'));
     const m = await page.evaluate(() => {
       const header = document.querySelector('header');
       const main = document.querySelector('main');
@@ -422,8 +421,7 @@ try {
       await page.setViewportSize({ width, height: 840 });
       for (const tab of tabDefs) {
         const navSelector = width >= 960 ? 'nav[aria-label="Primary navigation"]' : 'nav[aria-label="Mobile navigation"]';
-        await page.locator(navSelector).getByRole('button', { name: tab.name, exact: true }).click();
-        await page.getByRole('heading', { name: tab.name, exact: true }).waitFor();
+        await navigateTab(page, tab.name, page.locator(navSelector));
         const check = await page.evaluate((w) => {
           const overflow = document.documentElement.scrollWidth > window.innerWidth;
           let headerCollision = false;

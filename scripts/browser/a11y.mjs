@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { installFileHarness, openFile, disk, downloadText, kv } from './browser-file-helpers.mjs';
+import { installFileHarness, openFile, disk, downloadText, kv, navigateTab } from './browser-file-helpers.mjs';
 
 const baseline = process.env.FINERRA_A11Y_BASELINE_DIST;
 const server = await preview({ ...(baseline ? { build: { outDir: baseline } } : {}), preview: { host: '127.0.0.1', port: 0 } });
@@ -56,7 +56,7 @@ async function disclosure(p, trigger, panelName) {
   check(!(await trigger.evaluate(e => e === document.activeElement)), 'Tab leaving does not steal focus');
 }
 async function nav(p, name) {
-  const dock=p.page.locator('nav:visible'),tab=dock.getByRole('button',{name,exact:true});await tab.click();await tab.and(dock.locator('[aria-current=page]')).waitFor();
+  const dock=p.page.locator('nav:visible');await navigateTab(p.page,name,dock);const tab=dock.getByRole('button',{name,exact:true});const active=await tab.isVisible()?tab:dock.getByRole('button',{name:new RegExp('^(More|Lainnya),.*'+name+'$')});await active.and(dock.locator('[aria-current=page]')).waitFor();if(!(await tab.isVisible())){await active.click();await tab.and(dock.locator('[aria-current=page]')).waitFor();await p.page.keyboard.press('Escape');}
   // No intermediate low-contrast selected state, even with motion allowed.
   const actual=await dock.getByRole('button').evaluateAll(nodes=>{
     const root=getComputedStyle(document.documentElement);const color=token=>{const probe=document.createElement('span');probe.style.color=root.getPropertyValue(token);document.body.append(probe);const v=getComputedStyle(probe).color;probe.remove();return v;};
@@ -118,7 +118,7 @@ try {
       console.log(`[PASS] ${width}x${height}/${font}px/${theme}: skip, real Create, first action, disclosure, visible keyboard and zero unintended writes`);
     }finally{await p.close();}
   }
-  for(const motion of ['reduce','no-preference'])for(const theme of ['light','dark']){const moving=await make({width:390,height:568,theme,motion});try{await openFile(moving.page,fixture,'motion-check.json');for(const name of ['Wealth','Self-Debt','Insights','Overview'])await nav(moving,name);console.log(`[PASS] immediate selected dock contrast, ${theme}/${motion}`);}finally{await moving.close();}}
+  for(const motion of ['reduce','no-preference'])for(const theme of ['light','dark']){const moving=await make({width:390,height:568,theme,motion});try{await openFile(moving.page,fixture,'motion-check.json');for(const name of ['Wealth','Self-Debt','Self-Plan','Insights','Overview'])await nav(moving,name);console.log(`[PASS] immediate selected dock contrast, ${theme}/${motion}`);}finally{await moving.close();}}
   const p=await make();try{
     await openFile(p.page,fixture,'a11y-synthetic.json');await chartContrast(p.page);const raw=await disk(p.page,'a11y-synthetic.json');
     const file=p.page.getByRole('button',{name:/File status and actions/});check((await file.getAttribute('aria-label')).startsWith('Saved to file'),'accessible name begins with visible status');
