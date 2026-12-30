@@ -10,7 +10,7 @@ const host = '127.0.0.1';
 let server = await preview({ preview: { host, port: 0 } });
 let url = server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g, '');
 assert(url.endsWith('/finerra/'));
-const builtHtml=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+const builtHtml=readFileSync(new URL('../../dist/index.html',import.meta.url),'utf8');
 assert(builtHtml.indexOf('Content-Security-Policy')>=0 && builtHtml.indexOf('Content-Security-Policy')<builtHtml.indexOf('theme-init.js'), 'Prepaint script must execute after CSP declaration');
 const errors = [];
 let groups = 0;

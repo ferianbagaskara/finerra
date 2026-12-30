@@ -11,7 +11,7 @@ Use the pinned tools and full `npm run verify:ci` from [CI.md](CI.md). This is t
 - Shared welcome regression measures 14 light/dark desktop/mobile/coarse configurations, including 320×480 natural scroll and real 20px Chromium default font media queries at 1199/1200px plus 320×480 with coarse pointer and 20px default font; role-specific borders, spacing, keyboard Settings and exact Create/Open/Switch/Resume/recovery/unsupported/demo/loading behavior. Existing 20 EN/ID screen/theme configurations stay gated.
 - `check:release` checks stable SemVer, both lockfile version fields and Unreleased heading offline. Version bump and tags remain separate release actions.
 
-The optional actual previous build check uses the production `dist` from public main **ce138cb12c4e5298e1fab63875852498bdde8a8d**, not a generated fake. Set `FINERRA_PRE_ERRA_DIST=/path/to/previous/dist` for the existing same-origin file/theme/navigation/sibling-storage upgrade check; the older pre-file-only browser-draft migration has its separate historical baseline option.
+The earlier reliability pass used the production `dist` from public main **ce138cb12c4e5298e1fab63875852498bdde8a8d**, not a generated fake. For each subsequent release retain its own actual previous shipped production bundle. Set `FINERRA_PRE_ERRA_DIST=/path/to/previous/dist` for the existing same-origin file/theme/navigation/sibling-storage upgrade check; the older pre-file-only browser-draft migration has its separate historical baseline option.
 
 ## Performance diagnostics (2026-12-29)
 
@@ -59,3 +59,44 @@ Use a disposable synthetic JSON, never a personal finance file. Record device/OS
 Use a sequential handoff: A finishes editing, confirms **Saved to file**, closes/switches file, external transfer/sync finishes, then B opens the latest version. If both devices edit offline or simultaneously, the app cannot guarantee coordination: raw comparison detects only delivered changes, not a distributed lock or an external provider's unresolved conflict. Keep separate rescue copies and resolve consciously. Never delete old recovery or clear browser storage to make a test pass.
 
 Automated tests use native OPFS files as picker stand-ins, separate profiles and explicit byte delivery. They do **not** exercise OS-native permission UI, real cloud synchronization/USB transfer, physical Windows/macOS/mobile devices, other browser engines, network Pages loading, screen readers or browser zoom. Live PR/main CI status and Pages deployment are separately verified by the maintainer; local success is not proof of publication. Record manual checks honestly before a numbered release.
+
+## Maturity candidate verification (2026-12-30)
+
+The cross-engine check also reproduced WebKit's platform-painted gray dark native select, despite the intended computed Erra dark background. All four native select controls now use a local decorative non-intercepting chevron and normalized field appearance, retaining native selection, keyboard, disabled, label, and focus behavior. Forced-colors mode restores the system arrow. The Chromium verification covers framed controls and the cross-engine check verifies the welcome and mobile sort controls without substituting a custom listbox.
+
+Baseline: actual public-main production bundle `0da15141c6bd611e4a155939f83968196e5ecd1c` (tree `25e80895b261d0be77af783717a75ef2874cb996`). Use that actual old build for this pass's optional same-origin upgrade and financial red comparison, not a manufactured fixture build. The historical reliability measurements above retain their own older baseline.
+
+### Financial forms: red → green
+
+The prior shipped app reproduced six real wrong writes in isolated synthetic linked OPFS files: negative initial amount `-10` became +10; nonblank `abc` erased into optional blank and created an account; purchase `-19.999` became +19.99; unchanged imported purchase `1000.123456` became 1000.12 and trimmed its untouched note/incremented revision; malformed resale `abc` was omitted and the purchase closed; unchanged account Save trimmed its category/incremented revision.
+
+The candidate uses one strict amount-draft implementation for all financial editors. It preserves invalid raw text and its typing locale, distinguishes genuinely empty optional input from explicit zero and invalid nonblank input, and permits exact unchanged imported precision. Metadata-only/no-op Save omits untouched fields and no-op does not stamp a revision or write. Changed amounts still use the existing schema limits and two meaningful decimals; purchase price stays strictly positive. Queued stale actions check the exact opened document inside the existing serialized mutation. A synchronous submission lock prevents repeated clicks from causing duplicate writes. Every actual changed write continues through exact disk-baseline, permission and readback/recovery guards. No financial formula or JSON schema changed.
+
+`scripts/browser/verify-financial-forms.mjs` verifies the actual user entry points, EN/ID and USD numeric relabelling, no-op/format-only preservation, same-dialog history Add/Edit/Delete then ordinary account Save, invalid resale and dates, double-click, failed disk save recovery and newer external file rejection. Unit tests replace the now-unused permissive parser's coercion expectations with strict preservation/rejection and queued stale-action guards. Existing bulk/history, portability, welcome and all earlier tests remain in `verify:ci`.
+
+### Actual browser-engine checks
+
+Run the optional engine matrix with the pinned toolchain and matching Playwright package (not floating browser downloads):
+
+```sh
+npm ci
+npm run build
+npx --no-install playwright-core install chromium firefox webkit
+# On Linux install required browser runtime libraries when authorized.
+# CHROMIUM_PATH can point to the matching installed Chromium executable.
+npm run verify:compat
+# To select engines explicitly:
+FINERRA_COMPAT_ENGINES=firefox,webkit npm run verify:compat
+```
+
+Requested engines must launch and pass; missing binaries/libraries are blockers, not silently skipped. This is an explicit release-candidate diagnostic separate from the existing hosted Chromium CI gate. `FINERRA_COMPAT_SCREENSHOTS` and `FINERRA_FORMS_SCREENSHOTS` optionally capture actual production-screen evidence in a chosen directory.
+
+Observed in isolated synthetic headless browsers on Linux, Node 22.24.0/npm 10.9.9, Playwright Core 1.66.1, production localhost Pages-subpath build. Chromium used the matching official headless shell. Firefox and WebKit used the matching Playwright-distributed binaries; WebKit required its ordinary platform runtime libraries, provided locally without changing the OS/sandbox policy.
+
+| Actual engine | Native picker pair exposed? | Width/theme cases | Actual recovery download |
+| --- | --- | ---: | --- |
+| Chromium headless shell 161.0.8219.4 | Yes | 10 passed | Passed |
+| Playwright Firefox 162.0.1 | No | 10 passed | Passed |
+| Playwright WebKit 27.2 | No | 10 passed | Passed |
+
+Thirty actual 320/390/768/1024/1440 light/dark cases verified welcome controls, capability-derived disabled Create/Open, Settings keyboard/Escape focus return, read-only demo navigation through all four views, responsive table containment, no editing actions, demo refresh/isolation, no emergency write and Exit. All three engines also downloaded a real seeded synthetic IndexedDB recovery copy without clearing it or activating an editable browser-only document. Zero page errors, CSP violations and outbound requests were observed. Captured representative actual screenshots of welcome, Wealth and Self-Debt on desktop and mobile for each engine; existing Chromium editable-form suites test real OPFS writes and dialog layout/keyboard behavior. No native OS picker prompt, branded Edge or Safari, physical mobile/Windows/macOS, cloud-sync provider, screen-reader or external Pages loading was exercised. The separate owner device checklist in [RELEASE.md](RELEASE.md) remains open; this is not a stable v1.0 publication.

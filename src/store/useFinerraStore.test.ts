@@ -392,6 +392,51 @@ describe('useFinerraStore', () => {
     expect(mock.createWritable).toHaveBeenCalledTimes(1);
   });
 
+  it('does not stamp or write a no-op account/purchase update including exact imported fields', async () => {
+    const original = makeTestData();
+    original.accounts[0]!.category = '  imported category  ';
+    original.selfDebtItems.push({ id: 'sd-existing', name: 'Precision', purchasePrice: 123.456789, boughtDate: '2026-01-01', refreshDate: '2027-01-01', note: '  imported note  ' });
+    const mock = createMockHandle(original);
+    const store = createFinerraStore({kv:createMemoryKvStore(),host:{showOpenFilePicker:async()=>[mock.handle]}});
+    await store.getState().openLocalFile();
+    const expected = store.getState().data;
+    await store.getState().updateAccount('acc-1', {}, expected);
+    await store.getState().updateSelfDebtItem('sd-existing', {purchasePrice:123.456789}, expected);
+    expect(store.getState().data).toBe(expected);
+    expect(mock.getDiskData()).toEqual(original);
+    expect(mock.createWritable).not.toHaveBeenCalled();
+  });
+
+  it('rejects queued stale create, account metadata, purchase metadata and close-early operations before a second write', async () => {
+    for (const kind of ['createAccount','account','createPurchase','purchase','close','deleteSnapshot','deleteAccount','deletePurchase','reopen'] as const) {
+      const original=makeTestData();
+      original.selfDebtItems.push({id:'sd-existing',name:'Precision',purchasePrice:123.456789,boughtDate:'2026-01-01',refreshDate:'2027-01-01'});
+      const mock=createMockHandle(original);
+      const store=createFinerraStore({kv:createMemoryKvStore(),host:{showOpenFilePicker:async()=>[mock.handle]}});
+      await store.getState().openLocalFile();
+      const expected=store.getState().data;
+      const accepted=store.getState().updateSelfDebtItem('sd-existing',{note:'Newer verified edit'});
+      const s=store.getState();
+      const action=kind==='createAccount'?s.createAccount({name:'Stale',tier:'full_liquid',initialBalance:10},expected):
+        kind==='account'?s.updateAccount('acc-1',{name:'Stale'},expected):
+        kind==='createPurchase'?s.createSelfDebtItem({name:'Stale',purchasePrice:10,boughtDate:'2026-01-01',refreshDate:'2027-01-01'},expected):
+        kind==='purchase'?s.updateSelfDebtItem('sd-existing',{purchasePrice:10},expected):
+        kind==='close'?s.closeSelfDebtItemEarly('sd-existing','2026-12-20',0,expected):
+        kind==='deleteSnapshot'?s.deleteSnapshot('s-1',expected):
+        kind==='deleteAccount'?s.deleteAccount('acc-1',expected):
+        kind==='deletePurchase'?s.deleteSelfDebtItem('sd-existing',expected):
+        s.reopenSelfDebt('sd-existing',expected);
+      const rejection=expect(action).rejects.toThrow('Data changed before the form could be saved');
+      await accepted;
+      await rejection;
+      expect(mock.getDiskData().meta.revision).toBe(original.meta.revision+1);
+      expect(mock.getDiskData().selfDebtItems).toEqual([{...original.selfDebtItems[0],note:'Newer verified edit'}]);
+      expect(mock.getDiskData().accounts).toEqual(original.accounts);
+      expect(mock.getDiskData().snapshots).toEqual(original.snapshots);
+      expect(mock.createWritable).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in a verified file', async () => {
     let clockTick = 0;
     const kv = createMemoryKvStore();

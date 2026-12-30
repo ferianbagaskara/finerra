@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { NativeSelect } from './NativeSelect';
 import { Download, FilePlus, FolderOpen, HardDrive, Play } from 'lucide-react';
 import {
   CURRENCY_LIST,
@@ -244,7 +245,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
           </button>
           <label className="erra-welcome-currency" htmlFor="welcome-currency">
             <span>{t.gate.newFileCurrency}</span>
-            <select
+            <NativeSelect
               id="welcome-currency"
               className="erra-welcome-currency-select"
               value={currency}
@@ -256,7 +257,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
                   {c.code} ({c.symbol})
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <button
             type="button"

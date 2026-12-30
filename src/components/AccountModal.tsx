@@ -13,18 +13,10 @@ import {
   type Snapshot,
 } from '../engine/types';
 import { formatCurrency, formatShortDate, getTierMeta } from '../lib/format';
-import { formatBulkBalance, parseBulkBalance } from '../lib/bulkBalanceInput';
-import type { Language } from '../i18n';
-import {
-  formatAmountInput,
-  formatLiveAmountString,
-  parseAmountInput,
-} from '../lib/idrInput';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { formatExactAmount, parseExactAmount, parseOptionalAmount, reformatAmountDraft, type AmountDraft } from '../lib/amountDraft';
+import { useFinerraStore, type UpdateAccountInput } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
-
-type BalanceDraft = { raw: string; lang: Language };
 
 interface AccountModalProps {
   open: boolean;
@@ -61,27 +53,30 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [category, setCategory] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [maturityDate, setMaturityDate] = useState('');
-  const [initialBalance, setInitialBalance] = useState('');
+  const [initialBalance, setInitialBalance] = useState<AmountDraft>({ raw: '', lang });
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Add snapshot inline state (edit mode)
   const [showAddSnapshot, setShowAddSnapshot] = useState(false);
   const [newSnapDate, setNewSnapDate] = useState(() => todayISODate());
-  const [newSnapBalance, setNewSnapBalance] = useState<BalanceDraft>({ raw: '', lang });
+  const [newSnapBalance, setNewSnapBalance] = useState<AmountDraft>({ raw: '', lang });
   const newSnapshotBaseline = useRef<FinerraData | undefined>(undefined);
 
   // Edit snapshot inline state (edit mode)
   const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
   const [editSnapDate, setEditSnapDate] = useState('');
-  const [editSnapBalance, setEditSnapBalance] = useState<BalanceDraft>({ raw: '', lang });
+  const [editSnapBalance, setEditSnapBalance] = useState<AmountDraft>({ raw: '', lang });
   const editSnapshotBaseline = useRef<FinerraData | undefined>(undefined);
-  const inlineSaveLock = useRef(false);
+  const saveLock = useRef(false);
+  const formBaseline = useRef<FinerraData | undefined>(undefined);
 
   const prevLangRef = useRef(lang);
 
   useEffect(() => {
     if (!open) return;
+    const current = useFinerraStore.getState().data;
+    formBaseline.current = !account || current.accounts.find((entry) => entry.id === account.id) === account ? current : undefined;
     setFormError(null);
     setDetailsOpen(Boolean(account?.category || account?.maturityDate));
     setIsSaving(false);
@@ -98,35 +93,24 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setTier(account.tier);
       setCategory(account.category ?? '');
       setMaturityDate(account.maturityDate ?? '');
-      setInitialBalance('');
+      setInitialBalance({ raw: '', lang });
     } else {
       setName('');
       setTier(defaultTier ?? 'full_liquid');
       setCategory('');
       setMaturityDate('');
-      setInitialBalance('');
+      setInitialBalance({ raw: '', lang });
     }
   }, [open, account, defaultTier]);
 
   useEffect(() => {
     if (prevLangRef.current === lang) return;
-    const oldLang = prevLangRef.current;
     prevLangRef.current = lang;
-    const reformat = (raw: string) => {
-      const parsed = parseAmountInput(raw, oldLang);
-      return parsed === null ? '' : formatAmountInput(parsed, lang);
-    };
-    setInitialBalance((v) => reformat(v));
-    // A valid draft can change display locale without losing imported precision.
-    // Keep invalid drafts in the locale in which they were typed until corrected.
-    const reformatExact = (draft: BalanceDraft, baseline: number): BalanceDraft => {
-      const parsed = parseBulkBalance(draft.raw, draft.lang, baseline);
-      return parsed === null ? draft : { raw: formatBulkBalance(parsed, lang), lang };
-    };
-    setNewSnapBalance((v) => reformatExact(v, newSnapshotBaseline.current?.snapshots.find(
+    setInitialBalance((v) => reformatAmountDraft(v, lang));
+    setNewSnapBalance((v) => reformatAmountDraft(v, lang, newSnapshotBaseline.current?.snapshots.find(
       (snap) => snap.accountId === account?.id && snap.date === newSnapDate,
     )?.balance ?? 0));
-    setEditSnapBalance((v) => reformatExact(v, editSnapshotBaseline.current?.snapshots.find(
+    setEditSnapBalance((v) => reformatAmountDraft(v, lang, editSnapshotBaseline.current?.snapshots.find(
       (snap) => snap.id === editingSnapId,
     )?.balance ?? 0));
   }, [lang]);
@@ -148,50 +132,70 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const existingEditedSnapshot = editSnapshotBaseline.current?.snapshots.find(
     (snap) => snap.id === editingSnapId,
   );
-  const newSnapshotAmount = parseBulkBalance(newSnapBalance.raw, newSnapBalance.lang, existingNewSnapshot?.balance ?? 0);
-  const editedSnapshotAmount = parseBulkBalance(editSnapBalance.raw, editSnapBalance.lang, existingEditedSnapshot?.balance ?? 0);
+  const newSnapshotAmount = parseExactAmount(newSnapBalance.raw, newSnapBalance.lang, existingNewSnapshot?.balance ?? 0);
+  const editedSnapshotAmount = parseExactAmount(editSnapBalance.raw, editSnapBalance.lang, existingEditedSnapshot?.balance ?? 0);
   const editDateOccupied = Boolean(existingEditedSnapshot && editSnapDate !== existingEditedSnapshot.date &&
     editSnapshotBaseline.current?.snapshots.some((snap) => snap.id !== editingSnapId &&
       snap.accountId === existingEditedSnapshot.accountId && snap.date === editSnapDate));
 
+  const initialAmount = parseOptionalAmount(initialBalance);
+
+  // Only our own single verified history transaction may advance the main
+  // account form's baseline; never silently rebase across another write.
+  const advanceHistoryBaseline = (expected: FinerraData) => {
+    const verified = useFinerraStore.getState().data;
+    if (formBaseline.current === expected && verified.meta.revision === expected.meta.revision + 1)
+      formBaseline.current = verified;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (inlineSaveLock.current) return;
+    if (saveLock.current || isSaving) return;
+    const expectedData = formBaseline.current;
+    if (!expectedData || useFinerraStore.getState().data !== expectedData) {
+      setFormError(t.comfort.staleDrawer);
+      return;
+    }
     const trimmedName = name.trim();
-    if (!trimmedName) {
+    if (!trimmedName && (!account || name !== account.name)) {
       setFormError(t.accountModal.errNameRequired);
       return;
     }
 
-    if (
-      tier === 'non_liquid' &&
-      maturityDate &&
-      !isValidISODate(maturityDate)
-    ) {
+    if (tier === 'non_liquid' && maturityDate && !isValidISODate(maturityDate)) {
       setDetailsOpen(true);
       setFormError(t.accountModal.errMaturityInvalid);
       return;
     }
-
-    const parsedInit = initialBalance.trim()
-      ? parseAmountInput(initialBalance, lang)
-      : null;
-    if (!isEdit && initialBalance.trim() && parsedInit === null) {
+    if (!isEdit && initialAmount.kind === 'invalid') {
       setFormError(t.accountModal.errInitialBalanceInvalid);
       return;
     }
 
+    // Preserve imported optional fields and raw text unless the user changes
+    // them. A no-op Save cannot stamp a new revision or touch balance history.
+    const patch: UpdateAccountInput = {};
+    if (account) {
+      if (name !== account.name && trimmedName !== account.name) patch.name = trimmedName;
+      if (tier !== account.tier) patch.tier = tier;
+      if (category !== (account.category ?? '') && (category.trim() || null) !== (account.category ?? null))
+        patch.category = category.trim() || null;
+      if (tier !== account.tier && tier !== 'non_liquid' && account.maturityDate !== undefined)
+        patch.maturityDate = null;
+      else if (tier === 'non_liquid' && maturityDate !== (account.maturityDate ?? ''))
+        patch.maturityDate = maturityDate || null;
+      if (Object.keys(patch).length === 0) {
+        onOpenChange(false);
+        return;
+      }
+    }
+
     setFormError(null);
+    saveLock.current = true;
     setIsSaving(true);
     try {
       if (isEdit && account) {
-        await updateAccount(account.id, {
-          name: trimmedName,
-          tier,
-          category: category.trim() || null,
-          maturityDate:
-            tier === 'non_liquid' && maturityDate ? maturityDate : null,
-        });
+        await updateAccount(account.id, patch, expectedData);
         pushToast(t.accountModal.updatedToast(trimmedName), 'success');
       } else {
         await createAccount({
@@ -199,20 +203,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           tier,
           ...(category.trim() ? { category: category.trim() } : {}),
           ...(tier === 'non_liquid' && maturityDate ? { maturityDate } : {}),
-          ...(parsedInit !== null ? { initialBalance: parsedInit } : {}),
-        });
+          ...(initialAmount.kind === 'value' ? { initialBalance: initialAmount.value } : {}),
+        }, expectedData);
         pushToast(t.accountModal.addedToast(trimmedName), 'success');
       }
       onOpenChange(false);
     } catch {
       setFormError(t.accountModal.errSaveFailed);
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
 
   const beginAddSnapshot = () => {
-    if (inlineSaveLock.current) return;
+    if (saveLock.current) return;
     if (showAddSnapshot) {
       setShowAddSnapshot(false);
       newSnapshotBaseline.current = undefined;
@@ -224,7 +229,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   const handleAddSnapshot = async () => {
-    if (!account || inlineSaveLock.current || isSaving) return;
+    if (!account || saveLock.current || isSaving) return;
     if (!isValidISODate(newSnapDate)) {
       pushToast(t.accountModal.invalidSnapDateToast, 'error');
       return;
@@ -244,7 +249,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setNewSnapBalance({ raw: '', lang });
       return;
     }
-    inlineSaveLock.current = true;
+    saveLock.current = true;
     setIsSaving(true);
     try {
       await bulkUpdateBalances(
@@ -252,19 +257,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         newSnapDate,
         expectedData,
       );
+      advanceHistoryBaseline(expectedData);
       pushToast(t.accountModal.savedSnapToast, 'success');
       setShowAddSnapshot(false);
       setNewSnapBalance({ raw: '', lang });
     } catch {
       pushToast(t.accountModal.saveSnapFailedToast, 'error');
     } finally {
-      inlineSaveLock.current = false;
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
 
   const startEditSnapshot = (snap: Snapshot) => {
-    if (inlineSaveLock.current) return;
+    if (saveLock.current) return;
     const expectedData = useFinerraStore.getState().data;
     if (expectedData.snapshots.find((entry) => entry.id === snap.id) !== snap) {
       pushToast(t.comfort.staleDrawer, 'error');
@@ -273,11 +279,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     editSnapshotBaseline.current = expectedData;
     setEditingSnapId(snap.id);
     setEditSnapDate(snap.date);
-    setEditSnapBalance({ raw: formatBulkBalance(snap.balance, lang), lang });
+    setEditSnapBalance({ raw: formatExactAmount(snap.balance, lang), lang });
   };
 
   const handleSaveSnapshotEdit = async (snapId: string) => {
-    if (inlineSaveLock.current || isSaving) return;
+    if (saveLock.current || isSaving) return;
     if (!isValidISODate(editSnapDate)) {
       pushToast(t.accountModal.invalidSnapDateToast, 'error');
       return;
@@ -299,47 +305,69 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setEditingSnapId(null);
       return;
     }
-    inlineSaveLock.current = true;
+    saveLock.current = true;
     setIsSaving(true);
     try {
       await updateSnapshot(snapId, {
         ...(editSnapDate !== existingEditedSnapshot.date ? { date: editSnapDate } : {}),
         ...(editedSnapshotAmount !== existingEditedSnapshot.balance ? { balance: editedSnapshotAmount } : {}),
       }, expectedData);
+      advanceHistoryBaseline(expectedData);
       pushToast(t.accountModal.updatedSnapToast, 'success');
       setEditingSnapId(null);
     } catch {
       pushToast(t.accountModal.updateSnapFailedToast, 'error');
     } finally {
-      inlineSaveLock.current = false;
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
 
   const handleDeleteSnapshot = async (snapId: string) => {
-    if (inlineSaveLock.current) return;
+    if (saveLock.current || isSaving) return;
+    const expectedData = formBaseline.current;
+    if (!expectedData || useFinerraStore.getState().data !== expectedData) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    saveLock.current = true;
+    setIsSaving(true);
     try {
-      await deleteSnapshot(snapId);
+      await deleteSnapshot(snapId, expectedData);
+      advanceHistoryBaseline(expectedData);
       pushToast(t.accountModal.deletedSnapToast, 'success');
       if (editingSnapId === snapId) setEditingSnapId(null);
     } catch {
       pushToast(t.accountModal.deleteSnapFailedToast, 'error');
+    } finally {
+      saveLock.current = false;
+      setIsSaving(false);
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (!account || inlineSaveLock.current) return;
+    if (!account || saveLock.current || isSaving) return;
+    const expectedData = formBaseline.current;
+    if (!expectedData || useFinerraStore.getState().data !== expectedData) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    saveLock.current = true;
+    setIsSaving(true);
     try {
-      await deleteAccount(account.id);
+      await deleteAccount(account.id, expectedData);
       pushToast(t.accountModal.deletedToast(account.name), 'success');
       onOpenChange(false);
     } catch {
       pushToast(t.accountModal.deleteFailedToast, 'error');
+    } finally {
+      saveLock.current = false;
+      setIsSaving(false);
     }
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!inlineSaveLock.current) onOpenChange(next); }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!saveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/25 dark:bg-black/50" />
         <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
@@ -354,6 +382,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </Dialog.Description>
             </div>
             <Dialog.Close
+              disabled={isSaving}
               aria-label={t.accountModal.closeAria}
               className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
@@ -451,17 +480,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         id="account-initial-balance"
                         type="text"
                         inputMode="decimal"
-                        value={initialBalance}
+                        value={initialBalance.raw}
+                        aria-invalid={initialAmount.kind === 'invalid'}
+                        aria-describedby={initialAmount.kind === 'invalid' ? 'initial-amount-error' : undefined}
+                        disabled={isSaving}
                         onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) =>
-                          setInitialBalance(
-                            formatLiveAmountString(e.target.value, lang),
-                          )
-                        }
+                        onChange={(e) => setInitialBalance({ raw: e.target.value, lang })}
+                        onBlur={() => setInitialBalance((draft) => reformatAmountDraft(draft, lang))}
                         placeholder="0"
                         className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] text-ink-primary tabular-nums outline-none"
                       />
                     </div>
+                    {initialAmount.kind === 'invalid' && <p id="initial-amount-error" className="mt-1 text-[12px] text-delta-down">{t.accountModal.errInitialBalanceInvalid}</p>}
                   </div>
                 )}
               </div>
@@ -592,7 +622,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) => setNewSnapBalance({ raw: e.target.value, lang })}
                           onBlur={() => {
-                            if (newSnapshotAmount !== null) setNewSnapBalance({ raw: formatBulkBalance(newSnapshotAmount, lang), lang });
+                            if (newSnapshotAmount !== null) setNewSnapBalance({ raw: formatExactAmount(newSnapshotAmount, lang), lang });
                           }}
                           placeholder="0"
                           className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
@@ -653,7 +683,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   onFocus={(e) => e.currentTarget.select()}
                                   onChange={(e) => setEditSnapBalance({ raw: e.target.value, lang })}
                                   onBlur={() => {
-                                    if (editedSnapshotAmount !== null) setEditSnapBalance({ raw: formatBulkBalance(editedSnapshotAmount, lang), lang });
+                                    if (editedSnapshotAmount !== null) setEditSnapBalance({ raw: formatExactAmount(editedSnapshotAmount, lang), lang });
                                   }}
                                   className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
                                 />
@@ -713,6 +743,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 {t.common.edit}
                               </button>
                               <ConfirmDeleteButton
+                                disabled={isSaving}
                                 compact
                                 label={t.accountModal.deleteSnapshotAria(
                                   formatShortDate(snap.date, lang),
@@ -730,6 +761,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {/* Danger Zone */}
                 <div className="mt-5 border-t border-border-hairline pt-4">
                   <ConfirmDeleteButton
+                    disabled={isSaving}
                     label={t.accountModal.deleteAccount}
                     confirmLabel={t.common.confirmDelete}
                     warning={t.accountModal.deleteWarning(
@@ -744,13 +776,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
+            <Dialog.Close disabled={isSaving} className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
               {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="account-form"
-              disabled={isSaving}
+              disabled={isSaving || (!isEdit && initialAmount.kind === 'invalid')}
               className="min-h-erra-control-touch cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 min-[960px]:min-h-erra-control-desktop"
             >
               {isSaving

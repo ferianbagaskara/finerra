@@ -18,7 +18,7 @@ import {
   formatSignedCurrency,
   getTierMeta,
 } from '../lib/format';
-import { formatBulkBalance, parseBulkBalance } from '../lib/bulkBalanceInput';
+import { formatExactAmount, parseExactAmount } from '../lib/amountDraft';
 import { canEditFile, useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
@@ -110,7 +110,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     const nextDrafts: Record<string, { raw: string; lang: Language }> = {};
     const nextNotes: Record<string, string> = {};
     for (const view of dateViews) {
-      nextDrafts[view.account.id] = { raw: formatBulkBalance(view.balance, lang), lang };
+      nextDrafts[view.account.id] = { raw: formatExactAmount(view.balance, lang), lang };
       const existing = snapshots.find(
         (s) => s.accountId === view.account.id && s.date === snapshotDate,
       );
@@ -136,9 +136,9 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       for (const view of dateViews) {
         const draft = prev[view.account.id];
         if (!draft) continue;
-        const parsed = parseBulkBalance(draft.raw, draft.lang, view.balance);
+        const parsed = parseExactAmount(draft.raw, draft.lang, view.balance);
         // Do not reinterpret or erase invalid drafts on a locale change.
-        next[view.account.id] = parsed === null ? draft : { raw: formatBulkBalance(parsed, lang), lang };
+        next[view.account.id] = parsed === null ? draft : { raw: formatExactAmount(parsed, lang), lang };
       }
       return next;
     });
@@ -146,7 +146,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
   const parsedDrafts = useMemo(() => Object.fromEntries(dateViews.map((view) => {
     const draft = drafts[view.account.id];
-    return [view.account.id, draft ? parseBulkBalance(draft.raw, draft.lang, view.balance) : null];
+    return [view.account.id, draft ? parseExactAmount(draft.raw, draft.lang, view.balance) : null];
   })), [dateViews, drafts]);
   const {
     entries: changedEntries,
@@ -408,7 +408,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                       }}
                                       onBlur={() => {
                                         if (parsed === null || parsed === undefined) return;
-                                        setDrafts((prev) => ({ ...prev, [view.account.id]: { raw: formatBulkBalance(parsed, lang), lang } }));
+                                        setDrafts((prev) => ({ ...prev, [view.account.id]: { raw: formatExactAmount(parsed, lang), lang } }));
                                       }}
                                       onKeyDown={(e) =>
                                         handleInputKeyDown(e, idx)

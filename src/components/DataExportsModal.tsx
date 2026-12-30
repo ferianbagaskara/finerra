@@ -1,4 +1,5 @@
 import React from 'react';
+import { NativeSelect } from './NativeSelect';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDialogFocusReturn } from './useDialogFocusReturn';
 import {
@@ -114,7 +115,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                 >
                   {t.dataExports.currencyHeading}
                 </label>
-                <select
+                <NativeSelect
                   id="data-exports-currency"
                   aria-label={t.dataExports.currencySelectAria}
                   value={currency}
@@ -131,7 +132,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                       {c.code} — {c.symbol}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <p className="text-[11px] text-ink-muted">{t.dataExports.currencyHelper}</p>
             </section>

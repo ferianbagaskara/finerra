@@ -18,3 +18,27 @@ Finerra, Gimerra and Filmerra use the same release process while keeping their o
 5. Open a PR and wait for **CI / verify** success; deploy must be skipped on PR runs. Verify that the repository's maintainer-configured required check is enforced for main. The workflow alone cannot enforce merge protection. The owner controls merging and any numbered release/tag.
 6. After merge, wait for the main push's verify and deploy, inspect the deployed revision and [live app](https://ferianbagaskara.github.io/finerra/) with a synthetic file. Verify asset paths, welcome, existing-file reopen, changed-only save, backup download and no page errors. Only then record any approved numbered release/tag against the verified commit (e.g. `vX.Y.Z`).
 7. If a release regresses, stop publication, preserve user files/backups, reproduce with synthetic data, and use a reviewed revert or forward-fix PR with the same full gate. Do not forcibly overwrite data, erase origin storage, downgrade incompatible files, or deploy an old unverified artifact.
+
+
+## Stable v1.0 candidate (not a published release)
+
+The current application version remains `0.1.0`; schema v1 is a separate contract. Candidate changes are Unreleased. Do not bump, tag, publish or describe v1.0 as stable until the owner approves the numbered release and every relevant gate is complete.
+
+- [ ] Full `verify:ci` passes against the exact candidate and actual prior shipped build; review dependency audit, production assets and hosted PR check.
+- [x] Local `verify:compat`: genuine matching Chromium, Firefox and WebKit all passed. Actual versions, capabilities, test results and limitations are recorded in [RELIABILITY.md](RELIABILITY.md). Headless engine success is not native-device support; rerun for the final numbered release.
+- [ ] Owner checks native file Create/Open, verified save and reopen on Windows and macOS supported browsers, including actual Chrome/Edge where available, and Android/iOS supported-or-read-only behavior. Use disposable synthetic files. Verify keyboard, short-screen/editor visibility, light/dark, links and no false saved status.
+- [ ] Sequential cross-device transfer: verify the latest JSON's schema, IDs, revision, exact imported amounts and SHA-256; test recovery download and newer-file conflict. Keep a distinct backup and wait for external provider sync to finish.
+- [ ] Verify main required check enforcement, CI deployment eligibility, hosted main build/deploy, and live Pages asset paths. Record current release SHA and any unresolved limitations. Use a reviewed fix/revert PR for regressions.
+- [ ] Owner approves version/date, changelog update, any release/tag, and any domain change separately. Preserve actual license status.
+
+## Optional future origin isolation
+
+Finerra, Gimerra and Filmerra currently occupy different paths on the same Pages origin. Namespaced stores/caches are organizational, not an origin security boundary. Future independent HTTPS hostnames would provide browser-origin separation; no DNS, hostname or redirect change is part of this candidate.
+
+Before changing any origin, coordinate each app's migration separately:
+
+1. Verify owner approval, DNS/HTTPS setup and the intended new origin without disabling the old site. Warn users in advance and allow a backup grace period.
+2. On the old origin, finish a verified linked-file save/readback, download the latest JSON and separately export every relevant emergency/older recovery copy. Record schema, stable IDs, revision, exact imported amounts/metadata and SHA-256 for comparison. Do not conflate a recovery attempt with the latest disk file.
+3. Close old sessions and wait for external sync/transfer to finish. Open the intended latest file on the new origin with the normal native picker. Browser permissions, preferences, recovery and IndexedDB/Cache Storage **do not migrate automatically** merely because the hostname changes.
+4. Verify unchanged file bytes on open, expected displayed values/IDs/revision/precision, one synthetic intended save/readback and new-origin recovery; retain the old copies. Keep the old origin reachable for recovery during the grace period. A premature redirect can strand origin-local recovery before users download it.
+5. Only after the owner reviews migration evidence and backup availability consider the redirect/cutover. Do not clear origin storage or write one app's recovery into another app's file.

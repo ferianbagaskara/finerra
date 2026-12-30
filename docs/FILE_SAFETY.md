@@ -11,9 +11,11 @@ The chosen local JSON is the editable source of truth. A successful write must p
 - Recovery Save As only writes empty targets, verifies actual bytes and then activates. Existing older copies are archived by exact version/raw CAS, together with handle selection in one IndexedDB transaction. Downloads and canceled pickers do not authorize cleanup.
 - Retry requires the original raw disk baseline and owned recovery CAS before staging and before close. Lost recovery CAS or unknown baseline requires Save As. Never blindly overwrite a changed file.
 - Theme/language/session settings and hidden emergency storage are not an editable browser-document fallback.
+- All monetary editors share the strict locale-aware amount draft parser. No destructive sanitizing, truncating or clamping; optional empty, explicit zero, invalid and exact unchanged imported values have distinct semantics. Account/purchase Save omits unchanged fields and is a true zero-write no-op if nothing changes. The exact form baseline is rechecked inside serialized mutations; a synchronous submission lock prevents duplicate writes. Retain the same raw file CAS/readback/recovery path.
+- Browser storage (localStorage, sessionStorage, IndexedDB, Cache Storage) is scoped to origin, not path. The current GitHub Pages subpaths for Erra apps share an origin. App-specific DB/cache keys avoid accidental namespace overlap but are **not a security boundary**; same-origin script can access sibling app storage on that origin. Native file permissions and CSP do not turn a path into a separate origin. See [release policy: possible future isolation migration](RELEASE.md#optional-future-origin-isolation).
 
 ## Verification
-Run existing typecheck/lint/unit/build and `verify:browser`, which includes `verify-file-only.mjs`. Exercise:
+Run existing typecheck/lint/unit/build and `verify:browser`, which includes `scripts/browser/verify-file-only.mjs`. Exercise:
 1. Supported Create/Open/edit/exact disk bytes, clean reload without writes and canceled picker.
 2. Unsupported browser: no editable file import, no create, no mutating shortcuts; demo stays isolated.
 3. Existing clean/dirty drafts, including old envelopes without raw/version, export byte preservation and Save As to an empty native-like handle.
@@ -21,7 +23,8 @@ Run existing typecheck/lint/unit/build and `verify:browser`, which includes `ver
 5. Previous/legacy raw recovery retained, no external requests or sibling storage clearing.
 6. EN/ID, light/dark, compact viewport, actual forms and changed-only/history edits (no implicit snapshots for unchanged balances, strict amount validation, explicit zero, exact-date note-only updates). Inline snapshot edits preserve imported precision; date-only moves omit unchanged fields and refuse an occupied date; identical same-date add/edit makes no write. Queued stale editors fail before mutation.
 
-7. Independent profiles: actual downloaded JSON bytes open unchanged on another profile; simulated completed external transfer rejects a stale pending write, preserving newer bytes and the rejected attempt in a separate recovery journal. Verify the return transfer and unsupported recovery-only download path.
+7. Initial balance, purchase and resale strict inputs; actual no-op and metadata-only saves preserve exact imported price and raw optional fields, changed values save once and external stale/failed attempts preserve separate recovery.
+8. Independent profiles: actual downloaded JSON bytes open unchanged on another profile; simulated completed external transfer rejects a stale pending write, preserving newer bytes and the rejected attempt in a separate recovery journal. Verify the return transfer and unsupported recovery-only download path.
 
 Automated Chromium tests use synthetic data and native-like, persistable OPFS handles as picker stand-ins. They do not prove physical OS picker behavior, cloud-folder sync, Safari/Firefox editing support or real-device behavior.
 

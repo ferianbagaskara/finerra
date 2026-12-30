@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { NativeSelect } from './NativeSelect';
 import { Moon, Settings, Sun } from 'lucide-react';
 import {
   CURRENCY_LIST,
@@ -193,8 +194,9 @@ function CurrencySettings() {
       >
         {t.settings.currency}
       </label>
-      <select
+      <NativeSelect
         id="settings-currency-select"
+        wrapperClassName="w-full"
         aria-label={t.settings.currencySelectAria}
         value={currency}
         onChange={(e) => {
@@ -210,7 +212,7 @@ function CurrencySettings() {
             {c.code} ({c.symbol})
           </option>
         ))}
-      </select>
+      </NativeSelect>
       <p className="mt-1.5 text-[11px] leading-snug text-ink-muted">
         {t.settings.currencyCaption}
       </p>

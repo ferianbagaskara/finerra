@@ -5,14 +5,10 @@ import { RotateCcw, X } from 'lucide-react';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { addMonths, isValidISODate, todayISODate } from '../engine/dates';
 import { closeSelfDebtEarly, evaluateSelfDebtItem } from '../engine/selfDebt';
-import type { SelfDebtItem } from '../engine/types';
+import type { FinerraData, SelfDebtItem } from '../engine/types';
 import { formatCurrency, formatDurationMonths, formatShortDate } from '../lib/format';
-import {
-  formatAmountInput,
-  formatLiveAmountString,
-  parseAmountInput,
-} from '../lib/idrInput';
-import { useFinerraStore } from '../store/useFinerraStore';
+import { formatExactAmount, parseExactAmount, parseOptionalAmount, reformatAmountDraft, type AmountDraft } from '../lib/amountDraft';
+import { useFinerraStore, type UpdateSelfDebtInput } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 
@@ -45,7 +41,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
-  const [priceInput, setPriceInput] = useState('');
+  const [priceInput, setPriceInput] = useState<AmountDraft>({ raw: '', lang });
   const [boughtDate, setBoughtDate] = useState(today);
   const [refreshDate, setRefreshDate] = useState(() => addMonths(today, 12));
   const [note, setNote] = useState('');
@@ -55,31 +51,35 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   // Close early panel state
   const [showCloseEarly, setShowCloseEarly] = useState(false);
   const [closedEarlyDate, setClosedEarlyDate] = useState(today);
-  const [resaleInput, setResaleInput] = useState('');
+  const [resaleInput, setResaleInput] = useState<AmountDraft>({ raw: '', lang });
+  const saveLock = useRef(false);
+  const formBaseline = useRef<FinerraData | undefined>(undefined);
 
   const prevLangRef = useRef(lang);
 
   useEffect(() => {
     if (!open) return;
     const nowDate = todayISODate();
+    const current = useFinerraStore.getState().data;
+    formBaseline.current = !item || current.selfDebtItems.find((entry) => entry.id === item.id) === item ? current : undefined;
     setFormError(null);
     setIsSaving(false);
     setShowCloseEarly(false);
     setClosedEarlyDate(nowDate);
-    setResaleInput('');
+    setResaleInput({ raw: '', lang });
     prevLangRef.current = lang;
 
     if (item) {
       setName(item.name);
       setCategory(item.category ?? '');
-      setPriceInput(formatAmountInput(item.purchasePrice, lang));
+      setPriceInput({ raw: formatExactAmount(item.purchasePrice, lang), lang });
       setBoughtDate(item.boughtDate);
       setRefreshDate(item.refreshDate);
       setNote(item.note ?? '');
     } else {
       setName('');
       setCategory('');
-      setPriceInput('');
+      setPriceInput({ raw: '', lang });
       setBoughtDate(nowDate);
       setRefreshDate(addMonths(nowDate, 12));
       setNote('');
@@ -88,17 +88,15 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
   useEffect(() => {
     if (prevLangRef.current === lang) return;
-    const oldLang = prevLangRef.current;
     prevLangRef.current = lang;
-    const reformat = (raw: string) => {
-      const parsed = parseAmountInput(raw, oldLang);
-      return parsed === null ? '' : formatAmountInput(parsed, lang);
-    };
-    setPriceInput((v) => reformat(v));
-    setResaleInput((v) => reformat(v));
+    setPriceInput((draft) => reformatAmountDraft(draft, lang, item?.purchasePrice));
+    setResaleInput((draft) => reformatAmountDraft(draft, lang, item?.resalePrice));
   }, [lang]);
 
-  const parsedPrice = useMemo(() => parseAmountInput(priceInput, lang), [priceInput, lang]);
+  const parsedPrice = useMemo(() => parseExactAmount(priceInput.raw, priceInput.lang, item?.purchasePrice), [priceInput, item?.purchasePrice]);
+  const invalidPrice = parsedPrice === null || parsedPrice <= 0;
+  const resale = useMemo(() => parseOptionalAmount(resaleInput, item?.resalePrice), [resaleInput, item?.resalePrice]);
+  const validCloseDate = isValidISODate(closedEarlyDate) && (!item || closedEarlyDate >= item.boughtDate);
 
   const previewView = useMemo(() => {
     if (
@@ -126,23 +124,31 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   );
 
   const closeEarlyPreview = useMemo(() => {
-    if (!item || !isValidISODate(closedEarlyDate)) return null;
-    const resale = resaleInput.trim()
-      ? (parseAmountInput(resaleInput, lang) ?? undefined)
-      : undefined;
-    const simulated = closeSelfDebtEarly(item, closedEarlyDate, resale);
+    if (!item || !validCloseDate || resale.kind === 'invalid') return null;
+    const simulated = closeSelfDebtEarly(item, closedEarlyDate, resale.kind === 'value' ? resale.value : undefined);
     return evaluateSelfDebtItem(simulated, today);
-  }, [item, closedEarlyDate, resaleInput, today, lang]);
+  }, [item, closedEarlyDate, validCloseDate, resale, today]);
 
   const applyPresetMonths = (months: number) => {
     if (!isValidISODate(boughtDate)) return;
     setRefreshDate(addMonths(boughtDate, months));
   };
 
+  const expectedDocument = (): FinerraData | undefined => {
+    const expected = formBaseline.current;
+    return expected && useFinerraStore.getState().data === expected ? expected : undefined;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saveLock.current || isSaving) return;
+    const expectedData = expectedDocument();
+    if (!expectedData) {
+      setFormError(t.comfort.staleDrawer);
+      return;
+    }
     const trimmedName = name.trim();
-    if (!trimmedName) {
+    if (!trimmedName && (!item || name !== item.name)) {
       setFormError(t.selfDebtModal.errNameRequired);
       return;
     }
@@ -159,18 +165,30 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
       return;
     }
 
+    // Changing an ordinary note/category/date must not normalize untouched
+    // imported price, optional strings, IDs, or other extension fields.
+    const patch: UpdateSelfDebtInput = {};
+    if (item) {
+      if (name !== item.name && trimmedName !== item.name) patch.name = trimmedName;
+      if (parsedPrice !== item.purchasePrice) patch.purchasePrice = parsedPrice;
+      if (boughtDate !== item.boughtDate) patch.boughtDate = boughtDate;
+      if (refreshDate !== item.refreshDate) patch.refreshDate = refreshDate;
+      if (category !== (item.category ?? '') && (category.trim() || null) !== (item.category ?? null))
+        patch.category = category.trim() || null;
+      if (note !== (item.note ?? '') && (note.trim() || null) !== (item.note ?? null))
+        patch.note = note.trim() || null;
+      if (Object.keys(patch).length === 0) {
+        onOpenChange(false);
+        return;
+      }
+    }
+
     setFormError(null);
+    saveLock.current = true;
     setIsSaving(true);
     try {
       if (isEdit && item) {
-        await updateSelfDebtItem(item.id, {
-          name: trimmedName,
-          category: category.trim() || null,
-          purchasePrice: parsedPrice,
-          boughtDate,
-          refreshDate,
-          note: note.trim() || null,
-        });
+        await updateSelfDebtItem(item.id, patch, expectedData);
         pushToast(t.selfDebtModal.updatedToast(trimmedName), 'success');
       } else {
         await createSelfDebtItem({
@@ -180,61 +198,72 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
           refreshDate,
           ...(category.trim() ? { category: category.trim() } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
-        });
+        }, expectedData);
         pushToast(t.selfDebtModal.addedToast(trimmedName), 'success');
       }
       onOpenChange(false);
     } catch {
       setFormError(t.selfDebtModal.errSaveFailed);
     } finally {
+      saveLock.current = false;
+      setIsSaving(false);
+    }
+  };
+
+  // One explicit lifecycle action at a time, against the exact opened document.
+  const runLifecycle = async (
+    work: (expected: FinerraData) => Promise<unknown>, success: string, failure: string,
+  ) => {
+    if (saveLock.current || isSaving) return;
+    const expected = expectedDocument();
+    if (!expected) {
+      pushToast(t.comfort.staleDrawer, 'error');
+      return;
+    }
+    saveLock.current = true;
+    setIsSaving(true);
+    try {
+      await work(expected);
+      pushToast(success, 'success');
+      onOpenChange(false);
+    } catch {
+      pushToast(failure, 'error');
+    } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
 
   const handleMarkClosedEarly = async () => {
-    if (!item) return;
-    if (!isValidISODate(closedEarlyDate)) {
+    if (!item || saveLock.current) return;
+    if (!validCloseDate) {
       pushToast(t.selfDebtModal.invalidCloseDateToast, 'error');
       return;
     }
-    const resale = resaleInput.trim() ? parseAmountInput(resaleInput, lang) : null;
-    try {
-      await closeSelfDebtItemEarly(
-        item.id,
-        closedEarlyDate,
-        resale !== null ? resale : undefined,
-      );
-      pushToast(t.selfDebtModal.closedEarlyToast(item.name), 'success');
-      onOpenChange(false);
-    } catch {
-      pushToast(t.selfDebtModal.closeEarlyFailedToast, 'error');
+    if (resale.kind === 'invalid') {
+      pushToast(t.selfDebtModal.errResaleInvalid, 'error');
+      return;
     }
+    await runLifecycle(
+      (expected) => closeSelfDebtItemEarly(item.id, closedEarlyDate, resale.kind === 'value' ? resale.value : undefined, expected),
+      t.selfDebtModal.closedEarlyToast(item.name), t.selfDebtModal.closeEarlyFailedToast,
+    );
   };
 
   const handleReopen = async () => {
     if (!item) return;
-    try {
-      await reopenSelfDebt(item.id);
-      pushToast(t.selfDebtModal.reopenedToast(item.name), 'success');
-      onOpenChange(false);
-    } catch {
-      pushToast(t.selfDebtModal.reopenFailedToast, 'error');
-    }
+    await runLifecycle((expected) => reopenSelfDebt(item.id, expected),
+      t.selfDebtModal.reopenedToast(item.name), t.selfDebtModal.reopenFailedToast);
   };
 
   const handleDelete = async () => {
     if (!item) return;
-    try {
-      await deleteSelfDebtItem(item.id);
-      pushToast(t.selfDebtModal.deletedToast(item.name), 'success');
-      onOpenChange(false);
-    } catch {
-      pushToast(t.selfDebtModal.deleteFailedToast, 'error');
-    }
+    await runLifecycle((expected) => deleteSelfDebtItem(item.id, expected),
+      t.selfDebtModal.deletedToast(item.name), t.selfDebtModal.deleteFailedToast);
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!saveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
@@ -250,6 +279,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               </Dialog.Description>
             </div>
             <Dialog.Close
+              disabled={isSaving}
               aria-label={t.selfDebtModal.closeAria}
               className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
@@ -295,15 +325,18 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                       type="text"
                       inputMode="decimal"
                       required
-                      value={priceInput}
+                      value={priceInput.raw}
+                      aria-invalid={priceInput.raw.trim() !== '' && invalidPrice}
+                      aria-describedby={priceInput.raw.trim() !== '' && invalidPrice ? 'purchase-amount-error' : undefined}
+                      disabled={isSaving}
                       onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) =>
-                        setPriceInput(formatLiveAmountString(e.target.value, lang))
-                      }
+                      onChange={(e) => setPriceInput({ raw: e.target.value, lang })}
+                      onBlur={() => setPriceInput((draft) => reformatAmountDraft(draft, lang, item?.purchasePrice))}
                       placeholder="0"
                       className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
                     />
                   </div>
+                  {priceInput.raw.trim() !== '' && invalidPrice && <p id="purchase-amount-error" className="mt-1 text-[12px] text-delta-down">{t.selfDebtModal.errPricePositive}</p>}
                 </div>
 
                 <div>
@@ -459,6 +492,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleReopen()}
+                      disabled={isSaving}
                       className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink-primary hover:bg-canvas"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -470,6 +504,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowCloseEarly((v) => !v)}
+                      disabled={isSaving}
                       className="w-fit cursor-pointer rounded-full border border-control-border bg-surface px-3.5 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       {showCloseEarly
@@ -491,6 +526,9 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                               id="sd-close-date"
                               type="date"
                               value={closedEarlyDate}
+                              aria-invalid={!validCloseDate}
+                              aria-describedby={!validCloseDate ? 'close-date-error' : undefined}
+                              disabled={isSaving}
                               onChange={(e) => setClosedEarlyDate(e.target.value)}
                               className="w-full rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                             />
@@ -510,11 +548,13 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                                 id="sd-resale"
                                 type="text"
                                 inputMode="decimal"
-                                value={resaleInput}
+                                value={resaleInput.raw}
+                                aria-invalid={resale.kind === 'invalid'}
+                                aria-describedby={resale.kind === 'invalid' ? 'resale-amount-error' : undefined}
+                                disabled={isSaving}
                                 onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) =>
-                                  setResaleInput(formatLiveAmountString(e.target.value, lang))
-                                }
+                                onChange={(e) => setResaleInput({ raw: e.target.value, lang })}
+                                onBlur={() => setResaleInput((draft) => reformatAmountDraft(draft, lang, item?.resalePrice))}
                                 placeholder="0"
                                 className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
                               />
@@ -522,6 +562,8 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                           </div>
                         </div>
 
+                        {resale.kind === 'invalid' && <p id="resale-amount-error" className="text-[12px] text-delta-down">{t.selfDebtModal.errResaleInvalid}</p>}
+                        {!validCloseDate && <p id="close-date-error" className="text-[12px] text-delta-down">{t.selfDebtModal.invalidCloseDateToast}</p>}
                         {closeEarlyPreview?.realizedDailyCostRounded !== null &&
                           closeEarlyPreview?.realizedDailyCostRounded !== undefined && (
                             <p className="text-[12px] text-ink-muted tabular-nums">
@@ -540,7 +582,8 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleMarkClosedEarly()}
-                          className="w-fit cursor-pointer rounded-full bg-pill-active px-3.5 py-1.5 text-[12px] font-semibold text-pill-active-ink hover:opacity-90"
+                          disabled={isSaving || resale.kind === 'invalid' || !validCloseDate}
+                          className="w-fit cursor-pointer rounded-full bg-pill-active px-3.5 py-1.5 text-[12px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {t.selfDebtModal.markClosedEarly}
                         </button>
@@ -550,6 +593,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                 )}
 
                 <ConfirmDeleteButton
+                  disabled={isSaving}
                   label={t.selfDebtModal.deletePurchase}
                   confirmLabel={t.common.confirmDelete}
                   warning={t.selfDebtModal.deleteWarning}
@@ -561,13 +605,13 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
+            <Dialog.Close disabled={isSaving} className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
               {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="self-debt-form"
-              disabled={isSaving}
+              disabled={isSaving || invalidPrice}
               className="min-h-erra-control-touch cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 min-[960px]:min-h-erra-control-desktop"
             >
               {isSaving
