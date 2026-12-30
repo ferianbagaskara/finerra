@@ -55,7 +55,7 @@ async function assertLayout(page,width,where) {
 async function settingKeyboard(page,width,height) {
   const trigger=page.getByRole('button',{name:'Open settings',exact:true});
   await trigger.focus();await page.keyboard.press('Enter');
-  const panel=page.getByRole('dialog',{name:'Settings',exact:true});await panel.waitFor();
+  const panel=page.getByRole('group',{name:'Settings',exact:true});await panel.waitFor();
   const box=await panel.boundingBox();assert(box.x>=-1&&box.x+box.width<=width+1&&box.y>=-1&&box.y+box.height<=height+1,'Settings panel remains viewport-contained');
   await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});
   await trigger.and(page.locator(':focus')).waitFor();

@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { NativeSelect } from './NativeSelect';
+import React from 'react';
+import { useHeaderDisclosure } from './useHeaderDisclosure';
+import { CurrencySelect } from './CurrencySelect';
 import { Moon, Settings, Sun } from 'lucide-react';
 import {
-  CURRENCY_LIST,
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
@@ -29,44 +29,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (onOpenChange) onOpenChange(next);
-    else setInternalOpen(next);
-  };
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, panelId, containerRef, triggerRef } = useHeaderDisclosure(controlledOpen, onOpenChange);
 
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-
-  const heightClass = welcome ? 'erra-welcome-settings-control' : 'min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop';
+  const heightClass = welcome ? 'erra-welcome-settings-control' : 'min-h-erra-control-touch min-[60rem]:min-h-erra-control-desktop';
   return (
     <div ref={containerRef} className={`relative shrink-0 ${welcome ? 'erra-welcome-settings' : ''}`}>
       <button
@@ -75,58 +40,60 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         onClick={() => setOpen(!open)}
         aria-label={t.settings.openAria}
         title={t.settings.title}
-        aria-haspopup="dialog"
+        aria-controls={panelId}
         aria-expanded={open}
-        className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary ${welcome ? 'erra-welcome-settings-trigger' : 'h-erra-control-touch w-erra-control-touch min-[960px]:h-erra-control-desktop min-[960px]:w-erra-control-desktop'} ${className}`}
+        className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-erra-pill border border-control-border bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary ${welcome ? 'erra-welcome-settings-trigger' : 'h-erra-control-touch w-erra-control-touch min-[60rem]:h-erra-control-desktop min-[60rem]:w-erra-control-desktop'} ${className}`}
       >
         <Settings className="size-erra-icon" aria-hidden="true" />
       </button>
 
-      {open && (
-        <div
-          role="dialog"
+      <div
+          id={panelId}
+          hidden={!open}
+          role="group"
           aria-label={t.settings.title}
-          className={`z-50 rounded-2xl border border-border-hairline bg-elevated p-4 ${welcome ? 'erra-welcome-settings-panel' : 'fixed right-4 top-[4.75rem] w-[min(18rem,calc(100vw-2rem))] min-[960px]:absolute min-[960px]:top-full min-[960px]:right-0 min-[960px]:mt-2'}`}
+          className={`z-50 rounded-2xl border border-border-hairline bg-elevated p-[16px] ${welcome ? 'erra-welcome-settings-panel' : 'erra-header-disclosure-panel'}`}
         >
+          {open && <>
           <h2 className="text-[14px] font-semibold text-ink-primary">
             {t.settings.title}
           </h2>
 
-          <div className="mt-4 flex flex-col gap-4">
+          <div className="mt-[16px] flex flex-col gap-[16px]">
             {/* Section 1: Appearance */}
             <div>
-              <p className="mb-1.5 text-[12px] font-medium text-ink-muted">
+              <p className="mb-[6px] text-[12px] font-medium text-ink-muted">
                 {t.settings.appearance}
               </p>
               <div
                 role="group"
                 aria-label={t.settings.appearance}
-                className="grid grid-cols-2 gap-1 rounded-erra-pill border border-border-hairline bg-subtle p-1"
+                className="grid grid-cols-2 gap-[4px] rounded-erra-pill border border-border-hairline bg-subtle p-[4px]"
               >
                 <button
                   type="button"
                   aria-pressed={theme === 'light'}
                   onClick={() => setTheme('light')}
-                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-[6px] rounded-erra-pill px-[10px] text-[12px] font-semibold transition-colors ${
                     theme === 'light'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
-                  <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <Sun className="h-[14px] w-[14px] shrink-0" aria-hidden="true" />
                   <span>{t.settings.light}</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={theme === 'dark'}
                   onClick={() => setTheme('dark')}
-                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex ${heightClass} cursor-pointer items-center justify-center gap-[6px] rounded-erra-pill px-[10px] text-[12px] font-semibold transition-colors ${
                     theme === 'dark'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
-                  <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <Moon className="h-[14px] w-[14px] shrink-0" aria-hidden="true" />
                   <span>{t.settings.dark}</span>
                 </button>
               </div>
@@ -134,19 +101,19 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 
             {/* Section 2: Language */}
             <div>
-              <p className="mb-1.5 text-[12px] font-medium text-ink-muted">
+              <p className="mb-[6px] text-[12px] font-medium text-ink-muted">
                 {t.settings.language}
               </p>
               <div
                 role="group"
                 aria-label={t.settings.language}
-                className="grid grid-cols-2 gap-1 rounded-erra-pill border border-border-hairline bg-subtle p-1"
+                className="grid grid-cols-2 gap-[4px] rounded-erra-pill border border-border-hairline bg-subtle p-[4px]"
               >
                 <button
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLanguage('en')}
-                  className={`${heightClass} cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`${heightClass} cursor-pointer rounded-erra-pill px-[10px] text-[12px] font-semibold transition-colors ${
                     lang === 'en'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -158,7 +125,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={lang === 'id'}
                   onClick={() => setLanguage('id')}
-                  className={`${heightClass} cursor-pointer rounded-erra-pill px-2.5 text-[12px] font-semibold transition-colors ${
+                  className={`${heightClass} cursor-pointer rounded-erra-pill px-[10px] text-[12px] font-semibold transition-colors ${
                     lang === 'id'
                       ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
@@ -172,8 +139,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             {/* Section 3: Currency (in-app only) */}
             {showCurrency && <CurrencySettings />}
           </div>
+          </>}
         </div>
-      )}
     </div>
   );
 };
@@ -187,14 +154,14 @@ function CurrencySettings() {
   const pushToast = useFinerraStore((s) => s.pushToast);
 
   return (
-    <div className="border-t border-border-hairline pt-3">
+    <div className="border-t border-border-hairline pt-[12px]">
       <label
         htmlFor="settings-currency-select"
-        className="mb-1.5 block text-[12px] font-medium text-ink-muted"
+        className="mb-[6px] block text-[12px] font-medium text-ink-muted"
       >
         {t.settings.currency}
       </label>
-      <NativeSelect
+      <CurrencySelect
         id="settings-currency-select"
         wrapperClassName="w-full"
         aria-label={t.settings.currencySelectAria}
@@ -205,15 +172,9 @@ function CurrencySettings() {
             pushToast(t.dataExports.saveNewFailed, 'error'),
           );
         }}
-        className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-control-border bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[960px]:min-h-erra-control-desktop"
-      >
-        {CURRENCY_LIST.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.code} ({c.symbol})
-          </option>
-        ))}
-      </NativeSelect>
-      <p className="mt-1.5 text-[11px] leading-snug text-ink-muted">
+        className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-control-border bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[60rem]:min-h-erra-control-desktop"
+       />
+      <p className="mt-[6px] text-[11px] leading-snug text-ink-muted">
         {t.settings.currencyCaption}
       </p>
     </div>

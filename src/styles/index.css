@@ -85,6 +85,19 @@
     scroll-padding-bottom: 1rem;
   }
 }
+.finerra-toast-stack {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  max-height: min(160px, 35dvh);
+  overflow-y: auto;
+}
+:root:has(.finerra-toast-stack) {
+  scroll-padding-bottom: max(calc(6.5rem + env(safe-area-inset-bottom)), calc(104px + min(160px, 35dvh) + env(safe-area-inset-bottom)));
+}
+@media (width >= 60rem) {
+  .finerra-toast-stack { bottom: 24px; }
+  :root:has(.finerra-toast-stack) { scroll-padding-bottom: calc(32px + min(160px,35dvh)); }
+}
+
 
 .dark {
   --logo-spine: #E5E7EB;
@@ -141,7 +154,7 @@
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }
@@ -172,6 +185,56 @@
     font-size: var(--erra-typography-mobile-input-size);
   }
 }
+
+/* Bypass repeated header controls without changing the app URL. */
+.erra-skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 16px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.erra-skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  min-height: var(--erra-control-height-touch);
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid var(--erra-color-control-border);
+  border-radius: var(--erra-control-input-radius);
+  background: var(--erra-color-surface);
+  color: var(--erra-color-ink);
+  clip-path: none;
+}
+
+/* Header disclosures share the same rem breakpoint as the dock. Fit short
+   viewports and enlarged browser defaults without clipping keyboard controls. */
+.erra-header-disclosure-panel {
+  --disclosure-top: max(var(--erra-layout-header-mobile), calc(var(--erra-control-height-touch) + 2rem));
+  position: fixed;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  top: var(--disclosure-top);
+  width: min(288px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--disclosure-top) - max(16px, env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+@media (width >= 60rem) {
+  .erra-header-disclosure-panel {
+    --disclosure-top: max(var(--erra-layout-header-desktop), calc(var(--erra-control-height-desktop) + 2rem));
+    position: absolute;
+    top: 100%;
+    inset-inline-end: 0;
+    margin-top: 8px;
+  }
+}
+.erra-header-disclosure-panel[hidden], .erra-welcome-settings-panel[hidden] { display: none; }
 
 /* Native SELECT behavior with an Erra-painted field across browser engines. */
 .native-select-wrap {

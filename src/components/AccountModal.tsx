@@ -16,7 +16,7 @@ import { formatCurrency, formatShortDate, getTierMeta } from '../lib/format';
 import { formatExactAmount, parseExactAmount, parseOptionalAmount, reformatAmountDraft, type AmountDraft } from '../lib/amountDraft';
 import { useFinerraStore, type UpdateAccountInput } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
-import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ConfirmDeleteButton, preventDialogEscapeWhileConfirming } from './ConfirmDeleteButton';
 
 interface AccountModalProps {
   open: boolean;
@@ -68,6 +68,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [editSnapDate, setEditSnapDate] = useState('');
   const [editSnapBalance, setEditSnapBalance] = useState<AmountDraft>({ raw: '', lang });
   const editSnapshotBaseline = useRef<FinerraData | undefined>(undefined);
+  const editDateRef = useRef<HTMLInputElement>(null);
+  const historyAddRef = useRef<HTMLButtonElement>(null);
+  const historyEditRefs = useRef(new Map<string, HTMLButtonElement>());
+  const historyReturnId = useRef<string | null>(null);
+  const historyDeletedRef = useRef(false);
   const saveLock = useRef(false);
   const formBaseline = useRef<FinerraData | undefined>(undefined);
 
@@ -77,6 +82,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (!open) return;
     const current = useFinerraStore.getState().data;
     formBaseline.current = !account || current.accounts.find((entry) => entry.id === account.id) === account ? current : undefined;
+    historyReturnId.current = null;
+    historyDeletedRef.current = false;
     setFormError(null);
     setDetailsOpen(Boolean(account?.category || account?.maturityDate));
     setIsSaving(false);
@@ -114,6 +121,22 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       (snap) => snap.id === editingSnapId,
     )?.balance ?? 0));
   }, [lang]);
+
+  useEffect(() => {
+    if (!open || isSaving) return;
+    if (editingSnapId !== null && historyReturnId.current !== editingSnapId) {
+      historyReturnId.current = editingSnapId;
+      editDateRef.current?.focus();
+    } else if (editingSnapId === null && historyReturnId.current !== null) {
+      const target = historyEditRefs.current.get(historyReturnId.current) ?? historyAddRef.current;
+      historyReturnId.current = null;
+      target?.focus();
+    }
+    if (historyDeletedRef.current) {
+      historyDeletedRef.current = false;
+      historyAddRef.current?.focus();
+    }
+  }, [open, editingSnapId, isSaving]);
 
   const accountSnapshots = useMemo<Snapshot[]>(() => {
     if (!account) return [];
@@ -336,6 +359,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       await deleteSnapshot(snapId, expectedData);
       advanceHistoryBaseline(expectedData);
       pushToast(t.accountModal.deletedSnapToast, 'success');
+      historyDeletedRef.current = true;
       if (editingSnapId === snapId) setEditingSnapId(null);
     } catch {
       pushToast(t.accountModal.deleteSnapFailedToast, 'error');
@@ -370,7 +394,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     <Dialog.Root open={open} onOpenChange={(next) => { if (!saveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/25 dark:bg-black/50" />
-        <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
+        <Dialog.Content {...dialogFocus} onEscapeKeyDown={preventDialogEscapeWhileConfirming} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
@@ -491,7 +515,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] text-ink-primary tabular-nums outline-none"
                       />
                     </div>
-                    {initialAmount.kind === 'invalid' && <p id="initial-amount-error" className="mt-1 text-[12px] text-delta-down">{t.accountModal.errInitialBalanceInvalid}</p>}
+                    <p id="initial-amount-error" aria-live="polite" className={initialAmount.kind === 'invalid' ? 'mt-1 text-[12px] text-delta-down' : 'sr-only'}>{initialAmount.kind === 'invalid' ? t.accountModal.errInitialBalanceInvalid : ''}</p>
                   </div>
                 )}
               </div>
@@ -588,9 +612,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     </h3>
                     <button
                       type="button"
+                      ref={historyAddRef}
                       onClick={beginAddSnapshot}
                       disabled={isSaving}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                      className="inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <Plus className="h-3 w-3" aria-hidden="true" />
                       {t.accountModal.addSnapshot}
@@ -605,9 +630,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         value={newSnapDate}
                         disabled={isSaving}
                         onChange={(e) => setNewSnapDate(e.target.value)}
-                        className="rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                        className="min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                       />
-                      <div className="flex flex-1 min-w-[140px] items-center rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 focus-within:border-ink-slate">
+                      <div className="flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop flex-1 min-w-[140px] items-center rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 focus-within:border-ink-slate">
                         <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
                           {currencySymbol}
                         </span>
@@ -632,11 +657,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         type="button"
                         onClick={() => void handleAddSnapshot()}
                         disabled={isSaving || newSnapshotAmount === null}
-                        className="cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-full bg-pill-active px-3 py-1.5 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t.common.save}
                       </button>
-                      {newSnapshotAmount === null && <p id="new-snapshot-balance-error" className="w-full text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
+                      <p id="new-snapshot-balance-error" aria-live="polite" className={newSnapshotAmount === null ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{newSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
                     </div>
                   )}
 
@@ -655,6 +680,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               className="flex flex-wrap items-center gap-2 bg-canvas/40 px-3 py-2"
                             >
                               <input
+                                ref={editDateRef}
                                 type="date"
                                 aria-label={t.accountModal.editSnapDateAria}
                                 value={editSnapDate}
@@ -695,7 +721,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                     void handleSaveSnapshotEdit(snap.id)
                                   }
                                   disabled={isSaving || editedSnapshotAmount === null || editDateOccupied}
-                                  className="cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-full bg-pill-active px-2.5 py-1 text-[11px] font-semibold text-pill-active-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {t.common.save}
                                 </button>
@@ -703,13 +729,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   type="button"
                                   onClick={() => setEditingSnapId(null)}
                                   disabled={isSaving}
-                                  className="cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer rounded-full border border-control-border bg-surface px-2 py-1 text-[11px] text-ink-muted hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {t.common.cancel}
                                 </button>
                               </div>
-                              {editDateOccupied && <p id="edit-snapshot-date-error" className="w-full text-[12px] text-delta-down">{t.accountModal.snapshotDateOccupied}</p>}
-                              {editedSnapshotAmount === null && <p id="edit-snapshot-balance-error" className="w-full text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
+                              <p id="edit-snapshot-date-error" aria-live="polite" className={editDateOccupied ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{editDateOccupied ? t.accountModal.snapshotDateOccupied : ''}</p>
+                              <p id="edit-snapshot-balance-error" aria-live="polite" className={editedSnapshotAmount === null ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{editedSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
                             </li>
                           );
                         }
@@ -730,11 +756,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
+                                ref={(element) => { if (element) historyEditRefs.current.set(snap.id, element); else historyEditRefs.current.delete(snap.id); }}
                                 onClick={() => startEditSnapshot(snap)}
                                 aria-label={t.accountModal.editSnapshotAria(
                                   formatShortDate(snap.date, lang),
                                 )}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-control-border bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                                className="inline-flex min-h-erra-control-touch min-[960px]:min-h-erra-control-desktop cursor-pointer items-center gap-1 rounded-xl border border-control-border bg-surface px-2 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                               >
                                 <Pencil
                                   className="h-3 w-3"

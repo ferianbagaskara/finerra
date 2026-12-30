@@ -97,7 +97,7 @@ async function measure(p) {
 }
 async function settingsKeyboard(p) {
   const {page,n,width,height}=p;const settings=page.getByRole('button',{name:n.settings,exact:true});
-  await settings.focus();await page.keyboard.press('Enter');const panel=page.getByRole('dialog');await panel.waitFor();
+  await settings.focus();await page.keyboard.press('Enter');const panel=page.locator(`[id="${await settings.getAttribute('aria-controls')}"]`);await panel.waitFor();
   const box=await panel.boundingBox();assert(box.x>=0&&box.x+box.width<=width+1&&box.y>=0&&box.y+box.height<=height+1,'Settings remains entirely reachable');
   await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});await settings.and(page.locator(':focus')).waitFor();
   await page.keyboard.press('Tab');const focus=page.getByRole('button',{name:n.open,exact:true});await focus.and(page.locator(':focus')).waitFor();
@@ -151,7 +151,7 @@ try {
     const selection=active.page.locator('main select');await selection.selectOption('USD');
     await active.page.getByRole('button',{name:active.n.create,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     const raw=await disk(active.page,'recovered.json');assert.equal(JSON.parse(raw).meta.currency,'USD');assert.equal(await active.page.evaluate(()=>window.__writes),1);
-    await active.page.getByRole('button',{name:/File status and actions/}).click();await active.page.getByRole('menuitem',{name:'Close / Switch file',exact:true}).click();
+    await active.page.getByRole('button',{name:/File status and actions/}).click();await active.page.getByRole('button',{name:'Close / Switch file',exact:true}).click();
     const switchTitle=active.page.getByRole('heading',{name:active.n.switch,exact:true});await switchTitle.and(active.page.locator(':focus')).waitFor();
     await active.page.getByRole('button',{name:active.n.resume,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     assert.equal(await disk(active.page,'recovered.json'),raw);assert.equal(await active.page.evaluate(()=>window.__writes),1);await active.close();mark('example download, currency choice, real Create, close/switch focus and zero-write resume');

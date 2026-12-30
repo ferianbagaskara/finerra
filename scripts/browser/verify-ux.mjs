@@ -149,7 +149,7 @@ async function dumpDb(page) {
 async function currentData(page) { return JSON.parse(await disk(page)); }
 async function closeToGate(page) {
   await page.getByRole('button', { name: /File status and actions/ }).click();
-  await page.getByRole('menuitem', { name: /Close \/ Switch file/ }).click();
+  await page.getByRole('button', { name: /Close \/ Switch file/ }).click();
   await page.getByRole('button', { name: 'Try demo', exact: true }).waitFor();
 }
 async function goTab(page, name) {

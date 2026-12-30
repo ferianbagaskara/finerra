@@ -10,7 +10,7 @@ import { formatCurrency, formatDurationMonths, formatShortDate } from '../lib/fo
 import { formatExactAmount, parseExactAmount, parseOptionalAmount, reformatAmountDraft, type AmountDraft } from '../lib/amountDraft';
 import { useFinerraStore, type UpdateSelfDebtInput } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
-import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { ConfirmDeleteButton, preventDialogEscapeWhileConfirming } from './ConfirmDeleteButton';
 
 interface SelfDebtModalProps {
   open: boolean;
@@ -266,7 +266,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     <Dialog.Root open={open} onOpenChange={(next) => { if (!saveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Dialog.Content {...dialogFocus} className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
+        <Dialog.Content {...dialogFocus} onEscapeKeyDown={preventDialogEscapeWhileConfirming} className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
@@ -336,7 +336,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                       className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
                     />
                   </div>
-                  {priceInput.raw.trim() !== '' && invalidPrice && <p id="purchase-amount-error" className="mt-1 text-[12px] text-delta-down">{t.selfDebtModal.errPricePositive}</p>}
+                  <p id="purchase-amount-error" aria-live="polite" className={priceInput.raw.trim() !== '' && invalidPrice ? 'mt-1 text-[12px] text-delta-down' : 'sr-only'}>{priceInput.raw.trim() !== '' && invalidPrice ? t.selfDebtModal.errPricePositive : ''}</p>
                 </div>
 
                 <div>
@@ -562,8 +562,8 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                           </div>
                         </div>
 
-                        {resale.kind === 'invalid' && <p id="resale-amount-error" className="text-[12px] text-delta-down">{t.selfDebtModal.errResaleInvalid}</p>}
-                        {!validCloseDate && <p id="close-date-error" className="text-[12px] text-delta-down">{t.selfDebtModal.invalidCloseDateToast}</p>}
+                        <p id="resale-amount-error" aria-live="polite" className={resale.kind === 'invalid' ? 'text-[12px] text-delta-down' : 'sr-only'}>{resale.kind === 'invalid' ? t.selfDebtModal.errResaleInvalid : ''}</p>
+                        <p id="close-date-error" aria-live="polite" className={!validCloseDate ? 'text-[12px] text-delta-down' : 'sr-only'}>{!validCloseDate ? t.selfDebtModal.invalidCloseDateToast : ''}</p>
                         {closeEarlyPreview?.realizedDailyCostRounded !== null &&
                           closeEarlyPreview?.realizedDailyCostRounded !== undefined && (
                             <p className="text-[12px] text-ink-muted tabular-nums">

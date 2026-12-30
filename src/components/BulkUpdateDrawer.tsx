@@ -359,9 +359,9 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                             >
                               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="min-w-0">
-                                  <label htmlFor={`bulk-input-${view.account.id}`} className="block cursor-pointer text-[13px] font-medium break-words">
+                                  <p className="block text-[13px] font-medium break-words">
                                     {view.account.name}
-                                  </label>
+                                  </p>
                                   {needsBalanceReview(
                                     view.updatedAt,
                                     today,
@@ -387,6 +387,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
                                 <div className="flex flex-col items-end gap-1 sm:shrink-0">
                                   <label htmlFor={`bulk-input-${view.account.id}`} className="flex min-h-erra-control-touch w-full cursor-text items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px] min-[960px]:min-h-erra-control-desktop">
+                                    <span className="sr-only">{t.bulkDrawer.balanceAria(view.account.name, currency)}</span>
                                     <span aria-hidden="true" className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                                       {currencySymbol}
                                     </span>
@@ -499,7 +500,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
             >
               {t.bulkDrawer.changedCount(balanceChangedIds.length, noteOnlyIds.length)}
             </p>
-            <p className="mb-2 text-[12px] text-ink-muted">
+            <p aria-live="polite" aria-atomic="true" className="mb-2 text-[12px] text-ink-muted">
               {invalidBalanceIds.length > 0
                 ? t.bulkDrawer.invalidBalance
                 : noteNeedsBalanceIds.length > 0

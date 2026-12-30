@@ -45,10 +45,13 @@ async function border(locator, role, label) {
   if (audit) console.log(`${group} | ${label} | ${m.edges[0].width} ${m.edges[0].style} ${m.edges[0].color} | expected ${role}`);
   return m;
 }
-async function keyboardFocus(page, locator, role, label) {
+async function keyboardFocus(page, locator, role, label, backwardFirst = false) {
   await locator.focus();
   // Keyboard input establishes :focus-visible without activating the control.
-  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+  // For the final disclosure field, approaching from its previous in-panel
+  // control avoids intentionally leaving/closing the native disclosure.
+  if (backwardFirst) { await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); }
+  else { await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); }
   const m = await border(locator, role, `${label} focused`);
   expected(await locator.evaluate(e => e.matches(':focus-visible')), `${label}: keyboard focus lost`);
   expected(m.focus.width === '2px' && m.focus.style === 'solid' && m.focus.color === m.ring && m.focus.offset === '2px', `${label}: expected separate canonical focus ring, got ${JSON.stringify(m.focus)}`);
@@ -85,10 +88,10 @@ try {
     for(const name of ['6M','1Y','ALL'])await border(range.getByRole('button',{name,exact:true}),'none','range option '+name);
     const viewAll=page.getByRole('button',{name:/View all/}).first();await border(viewAll,'none','text-only View all');
     if(process.env.FINERRA_BORDER_SCREENSHOTS) await page.screenshot({path:`${process.env.FINERRA_BORDER_SCREENSHOTS}/${width}-${theme}-overview.png`});
-    await settings.click();const settingsPanel=page.getByRole('dialog',{name:'Settings'});await border(settingsPanel,'subtle','settings popover');
+    await settings.click();const settingsPanel=page.getByRole('group',{name:'Settings'});await border(settingsPanel,'subtle','settings popover');
     for(const field of ['Appearance','Language']){const segment=settingsPanel.getByRole('group',{name:field});await border(segment,'subtle',field+' segmented group');for(const b of await segment.getByRole('button').all())await border(b,'none',field+' option');}
-    const currency=settingsPanel.getByRole('combobox');await border(currency,'control','currency select');await keyboardFocus(page,currency,'control','currency select');await page.keyboard.press('Escape');await settingsPanel.waitFor({state:'hidden'});
-    await file.click();const menu=page.getByRole('menu');await border(menu,'subtle','file popover');for(const row of await menu.getByRole('menuitem').all())await border(row,'none','file menu row');const menuRow=menu.getByRole('menuitem').first();await menuRow.hover();await border(menuRow,'none','file menu row hover');await keyboardFocus(page,menuRow,'none','file menu row');await menu.getByRole('menuitem',{name:/Data & CSV exports/}).click();
+    const currency=settingsPanel.getByRole('combobox');await border(currency,'control','currency select');await keyboardFocus(page,currency,'control','currency select',true);await page.keyboard.press('Escape');await settingsPanel.waitFor({state:'hidden'});
+    await file.click();const menu=page.getByRole('group',{name:'File actions',exact:true});await border(menu,'subtle','file popover');for(const row of await menu.getByRole('button').all())await border(row,'none','file menu row');const menuRow=menu.getByRole('button').first();await menuRow.hover();await border(menuRow,'none','file menu row hover');await keyboardFocus(page,menuRow,'none','file menu row');await menu.getByRole('button',{name:/Data & CSV exports/}).click();
     const dialog=page.getByRole('dialog');await dialog.waitFor();await border(dialog,'subtle','data exports dialog');await border(dialog.getByRole('button',{name:'Close data and exports dialog'}),'none','exports close control');
     await border(dialog.getByRole('combobox'),'control','exports currency control');await border(dialog.getByRole('button',{name:'Export Snapshots CSV'}),'none','export action list row');
     await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});

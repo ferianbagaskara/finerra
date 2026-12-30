@@ -35,7 +35,7 @@ const ToastRow: React.FC<ToastRowProps> = ({ toast, onDismiss }) => {
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label={t.common.dismissNotification}
-        className="cursor-pointer rounded-full p-1 text-ink-muted hover:bg-canvas hover:text-ink-primary"
+        className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink-primary min-[60rem]:h-erra-control-desktop min-[60rem]:w-erra-control-desktop"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -52,7 +52,7 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-24 z-50 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2 min-[960px]:right-6 min-[960px]:bottom-6"
+      className="finerra-toast-stack pointer-events-none fixed right-[16px] z-50 flex w-[calc(100vw-32px)] max-w-[360px] flex-col gap-[8px] min-[60rem]:right-[24px]"
     >
       {toasts.map((toast) => (
         <ToastRow key={toast.id} toast={toast} onDismiss={dismissToast} />

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NativeSelect } from './NativeSelect';
+import { CurrencySelect } from './CurrencySelect';
 import { Download, FilePlus, FolderOpen, HardDrive, Play } from 'lucide-react';
 import {
-  CURRENCY_LIST,
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
@@ -15,19 +14,21 @@ import { canEditFile, useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { FinerraLogo } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
+import { MAIN_CONTENT_ID, SkipToMain } from './SkipToMain';
 
 const button = 'erra-welcome-control';
 
 function WelcomeFrame({ children, loading = false }: { children: React.ReactNode; loading?: boolean }) {
   return (
     <div className="erra-welcome-shell">
+      <SkipToMain />
       <header className="erra-welcome-header">
         <div className="erra-welcome-header-inner">
           <FinerraLogo markSize={24} />
           <SettingsPopover showCurrency={false} welcome />
         </div>
       </header>
-      <main className="erra-welcome-main" aria-busy={loading || undefined}>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="erra-welcome-main" aria-busy={loading || undefined}>
         {children}
       </main>
     </div>
@@ -245,19 +246,13 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
           </button>
           <label className="erra-welcome-currency" htmlFor="welcome-currency">
             <span>{t.gate.newFileCurrency}</span>
-            <NativeSelect
+            <CurrencySelect
               id="welcome-currency"
               className="erra-welcome-currency-select"
               value={currency}
               disabled={blocked || !supported}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-            >
-              {CURRENCY_LIST.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} ({c.symbol})
-                </option>
-              ))}
-            </NativeSelect>
+             />
           </label>
           <button
             type="button"

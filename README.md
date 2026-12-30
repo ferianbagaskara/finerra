@@ -48,14 +48,14 @@ npm run dev
 npm run verify:ci
 ```
 
-`verify:ci` runs the exact Erra token pin, release metadata, typecheck, lint, unit tests, production build and browser regressions. For local engine checks run `npm run verify:compat` after installing the matching Chromium/Firefox/WebKit runtimes as described in [reliability](docs/RELIABILITY.md). `npm run benchmark:local` provides optional diagnostics, not timing gates.
+`verify:ci` runs the exact Erra token pin, release metadata, typecheck, lint, unit tests, production build, browser regressions and required [accessibility checks](docs/ACCESSIBILITY.md). For local engine checks run `npm run verify:compat` after installing the matching Chromium/Firefox/WebKit runtimes as described in [reliability](docs/RELIABILITY.md). `npm run benchmark:local` provides optional diagnostics, not timing gates.
 
 Repository structure: `src/` application code and co-located tests; `public/` URL-stable assets; `scripts/checks/` static checks, `scripts/browser/` production verification and harnesses, `scripts/bench/` diagnostics; `docs/` product/design/engineering documentation. CI deploys to Pages only after verification of the current main push.
 
 ## Documentation & license
 
 - [Product requirements](docs/PRD.md) · [Design system](docs/DESIGN.md)
-- [File safety](docs/FILE_SAFETY.md) · [Reliability and device checks](docs/RELIABILITY.md)
+- [File safety](docs/FILE_SAFETY.md) · [Reliability and device checks](docs/RELIABILITY.md) · [Accessibility](docs/ACCESSIBILITY.md)
 - [CI](docs/CI.md) · [Release policy](docs/RELEASE.md) · [Changelog](CHANGELOG.md)
 - [Agent instructions](AGENTS.md)
 
