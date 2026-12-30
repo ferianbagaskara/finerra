@@ -5,16 +5,21 @@ This log records user-visible and maintenance changes, following the structure o
 ## [Unreleased]
 
 ### Added
+- Repeatable native-capability and read-only production UI checks for Chromium, Firefox and WebKit, a stable v1.0 candidate checklist and an origin-isolation migration plan.
 - Independent browser-profile JSON handoff, exact download/reopen and materialized stale-file recovery verification.
 - Tablet-width, short-screen welcome, inline history, modal keyboard and large synthetic finance dataset regressions.
 - Reproducible local performance diagnostics, release checklist and automated version/lockfile/changelog consistency check.
 
 ### Changed
+- Organize static checks, browser verification and optional benchmarks by responsibility; keep existing npm commands, public URLs and retained recovery/migration fixtures. Refresh the user-first README.
 - Align welcome, file switching and loading to shared Erra geometry, responsive control sizes, left-aligned copy, demo and privacy sections. Keep Finerra-specific new-file currency choice, example data, recovery and reconnect actions.
 - Wealth history and current summary select the latest snapshot per account in one pass for each evaluation date, preserving exact selection, ordering, totals and history semantics.
 - Documented safe cross-device transfer, external synchronization limitations and the physical-device release checks.
 
 ### Fixed
+- Normalize native select field appearance across browser engines while retaining native controls and system arrows in forced-colors mode.
+- Reject malformed, negative, over-precision or unrepresentable initial balances, purchase prices and resale amounts without silently sanitizing, rounding or clamping. Empty optional amounts and explicit zero remain distinct.
+- Account and purchase Save with unchanged fields makes no file write or revision; metadata-only edits preserve exact imported prices and untouched text/extensions. Stale queued forms and repeated submits cannot overwrite a newer mutation.
 - Opening and saving an unchanged inline historical balance no longer rounds imported precision or creates a revision. Formatting-only and same-date identical additions are no-ops; date-only edits retain exact values, IDs, notes and other fields.
 - Strict inline snapshot input rejects blank, malformed, negative or unrepresentable balances; explicit zero remains valid. Moving a record to an occupied date no longer silently deletes a different recorded observation.
 

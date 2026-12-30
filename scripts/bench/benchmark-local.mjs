@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { installFileHarness, disk, openFile } from './browser-file-helpers.mjs';
+import { installFileHarness, disk, openFile } from '../browser/browser-file-helpers.mjs';
 import { profiles, fixture } from './benchmark-fixtures.mjs';
 
 // Diagnostic only. Run against npm run build, no timing-based CI threshold.
@@ -88,7 +88,7 @@ try {
     results.push({...profile,snapshots:data.snapshots.length,utf8Bytes:Buffer.byteLength(raw),ms:Object.fromEntries(Object.keys(runs[0]).map(key=>[key,summary(runs.map(run=>run[key]))]))});
   }
   assert.deepEqual(errors,[]);
-  const assets=readdirSync(new URL('../dist/assets/',import.meta.url)).map(name=>new URL('../dist/assets/'+name,import.meta.url)).filter(path=>statSync(path).isFile());
+  const assets=readdirSync(new URL('../../dist/assets/',import.meta.url)).map(name=>new URL('../../dist/assets/'+name,import.meta.url)).filter(path=>statSync(path).isFile());
   const sizes={};
   for (const ext of ['js','css','woff2']) {
     const files=assets.filter(path=>path.pathname.endsWith('.'+ext)), bytes=files.map(file=>readFileSync(file));

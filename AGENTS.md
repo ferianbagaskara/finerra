@@ -30,7 +30,7 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
 5. **Terminology Guardrail:** Never write `amortize`, `amortization`, `amortisasi`, `Total net worth`, `Liquidity journey`, `Best month`, `Total amortized`, `Archived accounts`, `Option B Bridge`, or a `web app` header badge anywhere in UI copy or labels.
 6. **Pure Math Separation:** All date, wealth carryover, MoM `%`, and self-debt payoff formulas MUST live in `src/engine/` with zero React/DOM imports and full Vitest coverage.
 7. **Timezone-Proof Dates:** Never use `new Date("YYYY-MM-DD")` or `toISOString().slice(0, 10)` for local calendar logic. Always use `src/engine/dates.ts`.
-8. **Strict Schema & Fail-Closed File Safety:** Persist `finance-data.json` with `schemaVersion: 1` validated by `zod` (`jitless: true`, rejecting duplicate JSON object keys, duplicate IDs, and orphan `snapshot.accountId` references while preserving safe unknown extension fields). Use file-only editing; browser data is emergency recovery only. On storage, startup, shortcuts or file-UI changes, read `docs/FILE_SAFETY.md` and preserve its exact-CAS recovery/permission/write-readback contract. Validate candidate files before altering active data/handles, require confirmation when replacing dirty/errored copies, refuse nonempty targets on Create New / Save As New even when an obsolete caller requests overwrite, keep scoped cache names exact (never substring match `'finerra'`), and never call origin-wide `localStorage.clear()` / `sessionStorage.clear()`. All disk writes stay serialized, verify exact raw UTF-8 baseline before/during exclusive staged write, verify disk readback after `close()`, and never prompt in background saves.
+8. **Strict Schema & Fail-Closed File Safety:** Persist `finance-data.json` with `schemaVersion: 1` validated by `zod` (`jitless: true`, rejecting duplicate JSON object keys, duplicate IDs, and orphan `snapshot.accountId` references while preserving safe unknown extension fields). Use file-only editing; browser data is emergency recovery only. On storage, startup, shortcuts or file-UI changes, read `docs/FILE_SAFETY.md` and preserve its exact-CAS recovery/permission/write-readback contract. Validate candidate files before altering active data/handles, require confirmation when replacing dirty/errored copies, refuse nonempty targets on Create New / Save As New even when an obsolete caller requests overwrite, keep scoped cache names exact (never substring match `'finerra'`), and never call origin-wide `localStorage.clear()` / `sessionStorage.clear()`. All disk writes stay serialized, verify exact raw UTF-8 baseline before/during exclusive staged write, verify disk readback after `close()`, and never prompt in background saves. Monetary editors use `src/lib/amountDraft.ts`: strict locale parsing, optional blank distinct from malformed and zero, exact unchanged imported amounts, changed-only patches and no-op saves. (See FILE_SAFETY for financial form regressions.)
 9. **Anti-Slop UI Compliance:** Activate `.agents/skills/anti-slop-ui/SKILL.md` for every edit in `src/components/` or `src/pages/`. Enforce `#111111` ink on bright fills (`#38BDF8`, `#34D399`, `#FDE047`, `#F5B82E`).
 
 ## 4. Mandatory Verification Loop
@@ -38,10 +38,10 @@ Before marking any task complete, all checks must pass with zero errors:
 ```bash
 npm run check:erra     # exact shared design token provenance
 npm run typecheck      # tsc --noEmit
-npm run lint           # scripts/check-quality.mjs (anti-slop, CSP, zero-network, invariants)
+npm run lint           # scripts/checks/check-quality.mjs (anti-slop, CSP, zero-network, invariants)
 npm test               # vitest run
 npm run build          # vite build
-npm run verify:browser # scripts/verify-browser.mjs (responsive/theme/storage/FS regressions)
+npm run verify:browser # scripts/browser/verify-browser.mjs (responsive/theme/storage/FS regressions)
 ```
 
 ## 5. Workflow Hygiene

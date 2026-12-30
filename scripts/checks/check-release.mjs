@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const read = name => readFileSync(new URL('../'+name, import.meta.url), 'utf8');
+const read = name => readFileSync(new URL('../../'+name, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 const lock = JSON.parse(read('package-lock.json'));
 assert.match(pkg.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'package.json must use a stable SemVer x.y.z');

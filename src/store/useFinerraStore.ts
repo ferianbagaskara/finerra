@@ -394,12 +394,13 @@ export interface FinerraStoreState {
   };
 
   // Pure domain CRUD actions
-  createAccount: (input: CreateAccountInput) => Promise<Account>;
+  createAccount: (input: CreateAccountInput, expectedData?: FinerraData) => Promise<Account>;
   updateAccount: (
     accountId: string,
     patch: UpdateAccountInput,
+    expectedData?: FinerraData,
   ) => Promise<Account>;
-  deleteAccount: (accountId: string) => Promise<void>;
+  deleteAccount: (accountId: string, expectedData?: FinerraData) => Promise<void>;
   bulkUpdateBalances: (
     entries: readonly BulkBalanceUpdateEntry[],
     date?: ISODate,
@@ -410,19 +411,21 @@ export interface FinerraStoreState {
     patch: UpdateSnapshotInput,
     expectedData?: FinerraData,
   ) => Promise<Snapshot>;
-  deleteSnapshot: (snapshotId: string) => Promise<void>;
-  createSelfDebtItem: (input: CreateSelfDebtInput) => Promise<SelfDebtItem>;
+  deleteSnapshot: (snapshotId: string, expectedData?: FinerraData) => Promise<void>;
+  createSelfDebtItem: (input: CreateSelfDebtInput, expectedData?: FinerraData) => Promise<SelfDebtItem>;
   updateSelfDebtItem: (
     itemId: string,
     patch: UpdateSelfDebtInput,
+    expectedData?: FinerraData,
   ) => Promise<SelfDebtItem>;
   closeSelfDebtItemEarly: (
     itemId: string,
     closedEarlyDate?: ISODate,
     resalePrice?: number,
+    expectedData?: FinerraData,
   ) => Promise<SelfDebtItem>;
-  reopenSelfDebt: (itemId: string) => Promise<SelfDebtItem>;
-  deleteSelfDebtItem: (itemId: string) => Promise<void>;
+  reopenSelfDebt: (itemId: string, expectedData?: FinerraData) => Promise<SelfDebtItem>;
+  deleteSelfDebtItem: (itemId: string, expectedData?: FinerraData) => Promise<void>;
 }
 
 function generateId(prefix: string, nowMs: number): string {
@@ -435,6 +438,12 @@ function toMetaSnapshot(data: FinerraData): MetaSnapshot {
     revision: data.meta.revision,
     updatedAt: data.meta.updatedAt,
   };
+}
+
+/** Guard the exact document inside the serialized mutation, not just before enqueue. */
+function assertExpectedDocument(current: FinerraData, expectedData?: FinerraData): void {
+  if (expectedData !== undefined && current !== expectedData)
+    throw new Error('Data changed before the form could be saved. Reopen the form.');
 }
 
 function applyOptionalStringPatch(
@@ -771,6 +780,7 @@ export function createFinerraStore(
             'Editing is paused. Reconnect your file or save the recovery to a new file.',
           );
         const { nextData: rawNext, result } = buildNext(state.data);
+        if (rawNext === state.data) return result; // Explicit no-op: no revision, writer or recovery change.
 
         const stampedData = parseFinerraData({
           ...rawNext,
@@ -1865,9 +1875,10 @@ export function createFinerraStore(
       },
 
       // --- Pure Domain CRUD Actions ---
-      createAccount: async (input) => {
+      createAccount: async (input, expectedData) => {
         const today = resolveToday();
         const account = await commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const newAccount: Account = {
             id: input.id ?? generateId('acc', resolveNowMs()),
             name: input.name.trim(),
@@ -1900,8 +1911,9 @@ export function createFinerraStore(
         return account;
       },
 
-      updateAccount: async (accountId, patch) => {
+      updateAccount: async (accountId, patch, expectedData) => {
         return commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const idx = current.accounts.findIndex((a) => a.id === accountId);
           if (idx < 0) {
             throw new Error(`Account "${accountId}" not found.`);
@@ -1916,6 +1928,9 @@ export function createFinerraStore(
 
           applyOptionalStringPatch(updated, 'category', patch.category);
           applyOptionalStringPatch(updated, 'maturityDate', patch.maturityDate);
+          if (updated.name === existing.name && updated.tier === existing.tier &&
+            updated.category === existing.category && updated.maturityDate === existing.maturityDate)
+            return { nextData: current, result: existing };
 
           const accounts = current.accounts.slice();
           accounts[idx] = updated;
@@ -1927,8 +1942,9 @@ export function createFinerraStore(
         });
       },
 
-      deleteAccount: async (accountId) => {
+      deleteAccount: async (accountId, expectedData) => {
         await commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const exists = current.accounts.some((a) => a.id === accountId);
           if (!exists) {
             throw new Error(`Account "${accountId}" not found.`);
@@ -2029,8 +2045,9 @@ export function createFinerraStore(
         });
       },
 
-      deleteSnapshot: async (snapshotId) => {
+      deleteSnapshot: async (snapshotId, expectedData) => {
         await commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const exists = current.snapshots.some((s) => s.id === snapshotId);
           if (!exists) {
             throw new Error(`Snapshot "${snapshotId}" not found.`);
@@ -2045,8 +2062,9 @@ export function createFinerraStore(
         });
       },
 
-      createSelfDebtItem: async (input) => {
+      createSelfDebtItem: async (input, expectedData) => {
         return commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const newItem: SelfDebtItem = {
             id: input.id ?? generateId('sd', resolveNowMs()),
             name: input.name.trim(),
@@ -2067,8 +2085,9 @@ export function createFinerraStore(
         });
       },
 
-      updateSelfDebtItem: async (itemId, patch) => {
+      updateSelfDebtItem: async (itemId, patch, expectedData) => {
         return commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const idx = current.selfDebtItems.findIndex(
             (item) => item.id === itemId,
           );
@@ -2092,6 +2111,10 @@ export function createFinerraStore(
           };
           applyOptionalStringPatch(updated, 'category', patch.category);
           applyOptionalStringPatch(updated, 'note', patch.note);
+          if (updated.name === existing.name && updated.purchasePrice === existing.purchasePrice &&
+            updated.boughtDate === existing.boughtDate && updated.refreshDate === existing.refreshDate &&
+            updated.category === existing.category && updated.note === existing.note)
+            return { nextData: current, result: existing };
 
           const selfDebtItems = current.selfDebtItems.slice();
           selfDebtItems[idx] = updated;
@@ -2106,9 +2129,10 @@ export function createFinerraStore(
         });
       },
 
-      closeSelfDebtItemEarly: async (itemId, closedEarlyDate, resalePrice) => {
+      closeSelfDebtItemEarly: async (itemId, closedEarlyDate, resalePrice, expectedData) => {
         const closeDate = closedEarlyDate ?? resolveToday();
         return commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const idx = current.selfDebtItems.findIndex(
             (item) => item.id === itemId,
           );
@@ -2134,8 +2158,9 @@ export function createFinerraStore(
         });
       },
 
-      reopenSelfDebt: async (itemId) => {
+      reopenSelfDebt: async (itemId, expectedData) => {
         return commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const idx = current.selfDebtItems.findIndex(
             (item) => item.id === itemId,
           );
@@ -2157,8 +2182,9 @@ export function createFinerraStore(
         });
       },
 
-      deleteSelfDebtItem: async (itemId) => {
+      deleteSelfDebtItem: async (itemId, expectedData) => {
         await commitMutation((current) => {
+          assertExpectedDocument(current, expectedData);
           const exists = current.selfDebtItems.some(
             (item) => item.id === itemId,
           );

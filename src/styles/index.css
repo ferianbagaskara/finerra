@@ -173,6 +173,40 @@
   }
 }
 
+/* Native SELECT behavior with an Erra-painted field across browser engines. */
+.native-select-wrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.native-select-wrap > select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 32px;
+  cursor: pointer;
+}
+.native-select-arrow {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--erra-color-muted);
+  pointer-events: none;
+}
+.native-select-wrap > select:disabled { cursor: not-allowed; }
+.native-select-wrap > select:disabled + .native-select-arrow { opacity: .65; }
+@media (forced-colors: active) {
+  .native-select-wrap > select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    padding-inline-end: 12px;
+  }
+  .native-select-arrow { display: none; }
+}
+
 /* Center the balance editor in the safe viewport, preserving its standard 560px frame. */
 .erra-bulk-dialog {
   inset-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
@@ -307,7 +341,7 @@
   min-height: var(--welcome-control);
   min-width: 0;
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 6px 32px 6px 12px;
   border: 1px solid var(--erra-color-control-border);
   border-radius: var(--erra-control-input-radius);
   background: var(--erra-color-elevated);

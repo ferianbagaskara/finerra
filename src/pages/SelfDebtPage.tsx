@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { NativeSelect } from '../components/NativeSelect';
 import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { DEFAULT_CURRENCY, roundTo2 } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
@@ -520,8 +521,9 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                 >
                   {t.common.sortBy}
                 </label>
-                <select
+                <NativeSelect
                   id="self-debt-mobile-sort"
+                  wrapperClassName="flex-1"
                   value={sort?.key ?? ''}
                   onChange={(e) => {
                     const value = e.target.value as SelfDebtSortKey | '';
@@ -534,7 +536,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                       }));
                     }
                   }}
-                  className="min-h-erra-control-touch min-w-0 flex-1 rounded-xl border border-border-hairline bg-elevated px-3 py-2 text-[12px] font-medium text-ink-primary outline-none focus:border-ink-slate"
+                  className="min-h-erra-control-touch min-w-0 rounded-xl border border-control-border bg-elevated px-3 py-2 text-[12px] font-medium text-ink-primary outline-none focus:border-ink-slate"
                 >
                   <option value="">{t.common.sortDefault}</option>
                   <option value="item">{t.selfDebt.colItem}</option>
@@ -544,7 +546,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                   <option value="monthlyBurn">{t.selfDebt.colMonthlyBurn}</option>
                   <option value="dailyBurn">{t.selfDebt.colDailyBurn}</option>
                   <option value="progress">{t.selfDebt.colProgress}</option>
-                </select>
+                </NativeSelect>
                 {sort && (
                   <button
                     type="button"

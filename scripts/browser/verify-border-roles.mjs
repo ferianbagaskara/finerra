@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { installFileHarness, openFile, disk } from './browser-file-helpers.mjs';
+import { assertNativeSelect } from './select-role.mjs';
 
 const executablePath = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean).find(existsSync);
 const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), headless: true });
@@ -38,6 +39,7 @@ async function metric(locator) {
 }
 async function border(locator, role, label) {
   const m = await metric(locator);
+  if (await locator.evaluate(e => e.tagName === 'SELECT')) await assertNativeSelect(locator);
   const ok = role === 'none' ? m.edges.every(e => e.width === '0px' || e.style === 'none' || e.color === 'rgba(0, 0, 0, 0)' || e.color === 'transparent') : m.edges.every(e => e.width === '1px' && e.style === 'solid' && e.color === m[role]);
   expected(ok, `${label}: expected ${role}, got ${JSON.stringify(m.edges[0])}`);
   if (audit) console.log(`${group} | ${label} | ${m.edges[0].width} ${m.edges[0].style} ${m.edges[0].color} | expected ${role}`);
@@ -68,7 +70,7 @@ try {
     const create=page.getByRole('button',{name:'Create new file',exact:true});
     const primary=page.getByRole('button',{name:'Open existing file',exact:true});
     const settings=page.getByRole('button',{name:'Open settings'});
-    await border(welcome,'subtle','welcome card');await border(create,'control','create secondary');await border(primary,'none','welcome primary');await border(settings,'control','welcome settings');
+    await border(welcome,'subtle','welcome card');await border(create,'control','create secondary');await border(primary,'none','welcome primary');await border(settings,'control','welcome settings');await border(page.locator('#welcome-currency'),'control','welcome currency select');
     await create.hover();await border(create,'control','create hovered');await keyboardFocus(page,create,'control','create secondary');
     await openFile(page,fixture,'border-synthetic.json');
     const nav=page.locator('nav').filter({visible:true});const tabs=nav.getByRole('button');
@@ -104,6 +106,7 @@ try {
     await border(dialog,'subtle','centered balance editor');await border(dialog.getByRole('button',{name:/Close update balances (drawer|dialog)/}),'none','balance editor close');
     await border(dialog.getByRole('button',{name:'Cancel',exact:true}),'control','balance editor Cancel');const save=await border(dialog.getByRole('button',{name:'Save balances',exact:true}),'none','disabled primary save');expected(save.disabled,'unchanged balances must not be saveable');await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
     await tabs.filter({hasText:'Self-Debt'}).click();await page.getByRole('heading',{name:'Self-Debt',exact:true}).waitFor();
+    if(width<768){const sort=page.locator('#self-debt-mobile-sort');await border(sort,'control','mobile sort select');await keyboardFocus(page,sort,'control','mobile sort select');}
     const filters=page.getByRole('group',{name:'Filter self-debt items'});await border(filters,'subtle','self-debt filters container');for(const b of await filters.getByRole('button').all())await border(b,'none','self-debt filter option');
     const purchase=page.getByRole('button',{name:'Synthetic purchase',exact:true}).filter({visible:true});await border(purchase,'none','purchase-name text edit action');await purchase.click();await dialog.waitFor();await border(dialog,'subtle','purchase editor');await border(dialog.locator('input[type=text],input:not([type])').first(),'control','purchase text input');await border(dialog.getByRole('button',{name:'Cancel',exact:true}),'control','purchase Cancel');await border(dialog.getByRole('button',{name:'Close purchase modal'}),'none','purchase editor close');await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
     expected(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal document overflow');expected(await disk(page,'border-synthetic.json')===JSON.stringify(fixture),'border-only flow changed actual file');expected(await page.evaluate(()=>window.__writes===0),'unexpected disk write');assert.deepEqual(await page.evaluate(()=>window.__borderCsp),[]);
