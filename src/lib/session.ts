@@ -6,6 +6,7 @@ export const VALID_TABS: readonly FinerraTab[] = [
   'overview',
   'wealth',
   'self_debt',
+  'self_plan',
   'insights',
 ] as const;
 

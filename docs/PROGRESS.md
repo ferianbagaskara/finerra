@@ -1,11 +1,10 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 26 — Stable maturity candidate (validation pending publication and owner device checks)
+**Current Phase:** Phase 28 — Self-Plan and four-slot navigation
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
-**Last Updated:** 2026-12-29
-
+**Last Updated:** 2026-12-30
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine** — Vite 6 + React 19 + TS + Tailwind v4 (`base: '/finerra/'`) + Vitest + core deps (`zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`); `src/engine/{types,dates,schema,wealth,selfDebt}.ts` w/ EOM/leap clamping, `schemaVersion: 1`, carryover, MoM `%`, 30-day maturity, unrounded self-debt burn & trends + tests.
 - [x] **Phase 2: Client-Side File Lifecycle & Store** — `src/storage/{fileSystem,fallback,conflictGuard,csvExport}.ts` + `src/store/useFinerraStore.ts` (File System Access API, `idb-keyval`, fallback copy, jitter-free conflict guard, CSV exports).
@@ -73,6 +72,7 @@
 - [x] **Phase 25: Shared welcome alignment** — Same Erra safe-centered frame, left title, brand and Settings only, consistent Open/Create/demo/privacy roles; currency and example/recovery extras preserved. Production RED prior build → GREEN on 14 measured configurations, real enlarged font/coarse keyboard and native-like file/recovery/switch/loading journeys; no schema/storage or runtime dependency changes. See DESIGN and CI.
 - [x] **Phase 26: Maturity candidate** — Actual six RED persisted-data defects fixed; strict financial drafts and exact no-op/metadata-only saves, guarded queued actions and recovery, compatibility/visual checks, organized scripts, concise user-first README and v1.0/origin-migration checklist. No schema/version/dependency or remote changes. See RELEASE and RELIABILITY.
 - [x] **Phase 27: Accessible first use** — Native labelled disclosures and skip, stable truthful file feedback, localized financial errors and focus-safe history confirmation, genuine empty Overview guidance, rem/short-screen reflow. Additive offline accessibility gate and optional external axe audit. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- [x] **Phase 28: Self-Plan** — standalone plans, format-v2 explicit first edit, atomic conversion, retained original plan provenance, read-only sample, More navigation, localized forms and production regression gate. Actual math and file-only invariants unchanged.
 ## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files. Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.
 - Actual previous-build tree `090137128c7ea57c1edbbf03a342341661fe8cc6` -> current same-origin build: old browser edit retained, exact raw recovery download, verified new file, original/previous raw records retained.

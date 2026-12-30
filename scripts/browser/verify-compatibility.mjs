@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { preview } from 'vite';
-import { kv, downloadText } from './browser-file-helpers.mjs';
+import { kv, downloadText, navigateTab } from './browser-file-helpers.mjs';
 import { assertNativeSelect } from './select-role.mjs';
 
 // Explicitly selected engines must really launch and pass. No simulated
@@ -95,10 +95,9 @@ try {
           await settingKeyboard(page,width,height);
           await page.getByRole('button',{name:'Try demo',exact:true}).click();
           await page.getByRole('heading',{name:'Read-only demo',exact:true}).waitFor();
-          for(const tab of ['Overview','Wealth','Self-Debt','Insights']){
-            const nav=page.locator('nav:visible');await nav.getByRole('button',{name:tab,exact:true}).click();
-            await page.getByRole('heading',{name:tab,exact:true}).waitFor();
-            assert.equal(await nav.getByRole('button',{name:tab,exact:true}).getAttribute('aria-current'),'page');
+          for(const tab of ['Overview','Wealth','Self-Debt','Self-Plan','Insights']){
+            const nav=page.locator('nav:visible');await navigateTab(page,tab,nav);
+            const active=nav.locator('[aria-current=page]:visible');assert.equal(await active.count(),1);assert((await active.getAttribute('aria-label')||await active.textContent()).includes(tab));
             await assertLayout(page,width,tab);
             if(tab==='Self-Debt'&&width<768){
               const sort=page.locator('#self-debt-mobile-sort');

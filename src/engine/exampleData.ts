@@ -18,7 +18,7 @@ interface AccountBalanceSeriesSpec {
 }
 
 /**
- * Creates a realistic, dynamically anchored schemaVersion 1 example payload
+ * Creates a realistic, dynamically anchored schemaVersion 2 example payload
  * for client-side test-drive downloads. All dates are derived from `today`
  * using local calendar arithmetic so charts and countdowns never go stale.
  */
@@ -275,7 +275,7 @@ export function createExampleFinanceData(
   ];
 
   return parseFinerraData({
-    schemaVersion: 1,
+    schemaVersion: 2,
     meta: {
       revision: 1,
       updatedAt: `${today}T09:00:00.000Z`,
@@ -284,5 +284,10 @@ export function createExampleFinanceData(
     accounts,
     snapshots,
     selfDebtItems,
+    selfPlanItems: [
+      { id: 'plan-laptop', name: 'Laptop', estimatedPrice: 12_000_000, usefulLifeMonths: 48, targetDate: addMonths(today, 6), category: 'Electronics' },
+      { id: 'plan-monitor', name: 'Monitor', estimatedPrice: 4_800_000, usefulLifeMonths: 24, targetDate: addMonths(today, 4), category: 'Workspace' },
+      { id: 'plan-chair', name: 'Office chair', estimatedPrice: 2_400_000, usefulLifeMonths: 24, targetDate: addMonths(today, 3), category: 'Workspace' },
+    ],
   });
 }

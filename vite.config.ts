@@ -28,7 +28,7 @@ export default defineConfig({
       manifest: {
         name: 'Finerra — Financial with Luck',
         short_name: 'Finerra',
-        description: 'Local-first personal wealth and self-debt tracker.',
+        description: 'Local-first personal wealth, purchase planning and self-debt tracker.',
         start_url: '/finerra/',
         scope: '/finerra/',
         display: 'standalone',

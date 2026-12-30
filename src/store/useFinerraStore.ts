@@ -1,11 +1,14 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { DEFAULT_CURRENCY, type CurrencyCode } from '../engine/currency';
-import { todayISODate } from '../engine/dates';
+import { addMonths, todayISODate } from '../engine/dates';
 import {
   createEmptyFinanceData,
+  MAX_FINERRA_FILE_BYTES,
   normalizeSnapshotNote,
   parseFinerraData,
+  parseUntrustedFinerraJson,
 } from '../engine/schema';
+import { getSelfPlanItems, isValidPlanLife, withSelfPlanItems } from '../engine/selfPlan';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
 import type {
   Account,
@@ -14,6 +17,7 @@ import type {
   ISODate,
   LiquidityTier,
   SelfDebtItem,
+  SelfPlanItem,
   Snapshot,
 } from '../engine/types';
 import { upsertSnapshotsBulk } from '../engine/wealth';
@@ -89,7 +93,7 @@ import { useLanguageStore } from './useLanguageStore';
 const toastText = () =>
   getTranslations(useLanguageStore.getState().lang).toasts;
 
-export type FinerraTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
+export type FinerraTab = 'overview' | 'wealth' | 'self_debt' | 'self_plan' | 'insights';
 export type StorageMode = 'file_system' | 'fallback';
 export type FileConnectionStatus =
   | 'disconnected'
@@ -205,6 +209,36 @@ export interface UpdateSelfDebtInput {
   note?: string | null;
 }
 
+export class PlanFileSizeError extends Error {
+  constructor() { super("The planned change would exceed the 10 MB file limit."); }
+}
+
+export interface CreateSelfPlanInput {
+  name: string;
+  estimatedPrice: number;
+  usefulLifeMonths: number;
+  targetDate?: ISODate;
+  category?: string;
+  note?: string;
+}
+
+export interface UpdateSelfPlanInput {
+  name?: string;
+  estimatedPrice?: number;
+  usefulLifeMonths?: number;
+  targetDate?: ISODate | null;
+  category?: string | null;
+  note?: string | null;
+}
+
+export interface PurchaseSelfPlanInput {
+  purchasePrice: number;
+  boughtDate: ISODate;
+  usefulLifeMonths: number;
+  category?: string | null;
+  note?: string | null;
+}
+
 export interface CandidateDocumentPreview {
   kind: 'file_handle' | 'fallback_import' | 'new_file';
   fileName: string;
@@ -212,6 +246,7 @@ export interface CandidateDocumentPreview {
   accountCount: number;
   snapshotCount: number;
   selfDebtCount: number;
+  selfPlanCount: number;
   revision: number;
   updatedAt: string;
   currentFileName: string;
@@ -426,6 +461,11 @@ export interface FinerraStoreState {
   ) => Promise<SelfDebtItem>;
   reopenSelfDebt: (itemId: string, expectedData?: FinerraData) => Promise<SelfDebtItem>;
   deleteSelfDebtItem: (itemId: string, expectedData?: FinerraData) => Promise<void>;
+  createSelfPlan: (input: CreateSelfPlanInput, expectedData: FinerraData) => Promise<SelfPlanItem>;
+  updateSelfPlan: (id: string, patch: UpdateSelfPlanInput, expectedData: FinerraData) => Promise<SelfPlanItem>;
+  deleteSelfPlan: (id: string, expectedData: FinerraData) => Promise<void>;
+  purchaseSelfPlan: (id: string, input: PurchaseSelfPlanInput, expectedData: FinerraData) => Promise<SelfDebtItem>;
+
 }
 
 function generateId(prefix: string, nowMs: number): string {
@@ -536,6 +576,7 @@ export function createFinerraStore(
       accountCount: staged.data.accounts.length,
       snapshotCount: staged.data.snapshots.length,
       selfDebtCount: staged.data.selfDebtItems.length,
+      selfPlanCount: getSelfPlanItems(staged.data).length,
       revision: staged.data.meta.revision,
       updatedAt: staged.data.meta.updatedAt,
       currentFileName: state.fileName,
@@ -786,6 +827,18 @@ export function createFinerraStore(
           ...rawNext,
           meta: nextMeta(rawNext.meta, resolveNowIso()),
         });
+
+        // Reject a proposal that cannot be reopened under the existing hard
+        // file cap before starting the writer or creating an invalid recovery.
+        if (stampedData.schemaVersion === 2) {
+          const serialized = `${JSON.stringify(stampedData, null, 2)}\n`;
+          if (new TextEncoder().encode(serialized).byteLength > MAX_FINERRA_FILE_BYTES) {
+            throw new PlanFileSizeError();
+          }
+          // Same exact raw parser as the file writer, including nested
+          // extensions/provenance. Validation failure is not a disk failure.
+          parseUntrustedFinerraJson(serialized);
+        }
 
         const shouldWriteToFile =
           state.storageMode === 'file_system' &&
@@ -2058,6 +2111,90 @@ export function createFinerraStore(
               snapshots: current.snapshots.filter((s) => s.id !== snapshotId),
             },
             result: undefined,
+          };
+        });
+      },
+
+      createSelfPlan: async (input, expectedData) => {
+        return commitMutation((current) => {
+          if (!expectedData) throw new Error("A current document baseline is required.");
+          assertExpectedDocument(current, expectedData);
+          const plan: SelfPlanItem = {
+            id: generateId('plan', resolveNowMs()),
+            name: input.name.trim(),
+            estimatedPrice: input.estimatedPrice,
+            usefulLifeMonths: input.usefulLifeMonths,
+            ...(input.targetDate ? { targetDate: input.targetDate } : {}),
+            ...(input.category ? { category: input.category } : {}),
+            ...(input.note ? { note: input.note } : {}),
+          };
+          return { nextData: withSelfPlanItems(current, [...getSelfPlanItems(current), plan]), result: plan };
+        });
+      },
+
+      updateSelfPlan: async (id, patch, expectedData) => {
+        return commitMutation((current) => {
+          if (!expectedData) throw new Error("A current document baseline is required.");
+          assertExpectedDocument(current, expectedData);
+          const plans = getSelfPlanItems(current);
+          const existing = plans.find((plan) => plan.id === id);
+          if (!existing) throw new Error('This plan no longer exists.');
+          const updated: SelfPlanItem = {
+            ...existing,
+            ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+            ...(patch.estimatedPrice !== undefined ? { estimatedPrice: patch.estimatedPrice } : {}),
+            ...(patch.usefulLifeMonths !== undefined ? { usefulLifeMonths: patch.usefulLifeMonths } : {}),
+          };
+          applyOptionalStringPatch(updated, 'targetDate', patch.targetDate);
+          applyOptionalStringPatch(updated, 'category', patch.category);
+          applyOptionalStringPatch(updated, 'note', patch.note);
+          if (updated.name === existing.name && updated.estimatedPrice === existing.estimatedPrice &&
+              updated.usefulLifeMonths === existing.usefulLifeMonths && updated.targetDate === existing.targetDate &&
+              updated.category === existing.category && updated.note === existing.note)
+            return { nextData: current, result: existing };
+          return { nextData: withSelfPlanItems(current, plans.map((plan) => plan.id === id ? updated : plan)), result: updated };
+        });
+      },
+
+      deleteSelfPlan: async (id, expectedData) => {
+        await commitMutation((current) => {
+          if (!expectedData) throw new Error("A current document baseline is required.");
+          assertExpectedDocument(current, expectedData);
+          const plans = getSelfPlanItems(current);
+          if (!plans.some((plan) => plan.id === id)) throw new Error('This plan no longer exists.');
+          return { nextData: withSelfPlanItems(current, plans.filter((plan) => plan.id !== id)), result: undefined };
+        });
+      },
+
+      purchaseSelfPlan: async (id, input, expectedData) => {
+        return commitMutation((current) => {
+          if (!expectedData) throw new Error("A current document baseline is required.");
+          assertExpectedDocument(current, expectedData);
+          const plans = getSelfPlanItems(current);
+          const plan = plans.find((item) => item.id === id);
+          if (!plan) throw new Error('This plan no longer exists.');
+          if (input.boughtDate > resolveToday() || !isValidPlanLife(input.boughtDate, input.usefulLifeMonths))
+            throw new Error('Choose a valid purchase date and useful life for an item already bought.');
+          // Transfer the stable ID and preserve the original planning metadata as
+          // historical provenance only. No plan participates in actual metrics.
+          const purchase: SelfDebtItem = {
+            id: plan.id,
+            name: plan.name,
+            purchasePrice: input.purchasePrice,
+            boughtDate: input.boughtDate,
+            refreshDate: addMonths(input.boughtDate, input.usefulLifeMonths),
+            ...(plan.category !== undefined ? { category: plan.category } : {}),
+            ...(plan.note !== undefined ? { note: plan.note } : {}),
+            convertedFromPlan: plan,
+          };
+          applyOptionalStringPatch(purchase, 'category', input.category);
+          applyOptionalStringPatch(purchase, 'note', input.note);
+          return {
+            nextData: {
+              ...withSelfPlanItems(current, plans.filter((item) => item.id !== id)),
+              selfDebtItems: [...current.selfDebtItems, purchase],
+            },
+            result: purchase,
           };
         });
       },

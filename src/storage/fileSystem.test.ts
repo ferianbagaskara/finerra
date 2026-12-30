@@ -403,7 +403,7 @@ describe('fileSystem adapter', () => {
           } as never,
         ]),
       ),
-    ).toContain('schemaVersion 1');
+    ).toContain('schemaVersion 1 or 2');
     expect(formatFinerraFileError(new Error('Invalid JSON in "x.json": bad'))).toContain(
       'Malformed JSON',
     );

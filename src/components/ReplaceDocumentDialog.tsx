@@ -121,6 +121,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                       pending.snapshotCount,
                       pending.selfDebtCount,
                       pending.revision,
+                      pending.selfPlanCount,
                     )}
                   </p>
                 </div>

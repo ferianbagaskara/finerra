@@ -1,3 +1,4 @@
+import { navigateTab } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -152,13 +153,7 @@ async function closeToGate(page) {
   await page.getByRole('button', { name: /Close \/ Switch file/ }).click();
   await page.getByRole('button', { name: 'Try demo', exact: true }).waitFor();
 }
-async function goTab(page, name) {
-  await page
-    .locator('nav:visible')
-    .getByRole('button', { name, exact: true })
-    .click();
-  await page.getByRole('heading', { name, exact: true }).waitFor();
-}
+async function goTab(page, name) { await navigateTab(page, name); }
 try {
   // Both untouched and successfully edited linked files stay isolated from preview.
   for (const edited of [false, true]) {
@@ -188,7 +183,7 @@ try {
     await page
       .getByRole('heading', { name: 'Read-only demo', exact: true })
       .waitFor();
-    for (const name of ['Wealth', 'Self-Debt', 'Insights', 'Overview'])
+    for (const name of ['Wealth', 'Self-Debt', 'Self-Plan', 'Insights', 'Overview'])
       await goTab(page, name);
     assert.equal(
       await page.getByText('Private cash', { exact: true }).count(),
@@ -289,7 +284,7 @@ try {
           await page.evaluate(() => document.activeElement?.tagName),
           'H2',
         );
-        for (const name of ['Overview', 'Wealth', 'Self-Debt', 'Insights']) {
+        for (const name of ['Overview', 'Wealth', 'Self-Debt', 'Self-Plan', 'Insights']) {
           await goTab(page, name);
           assert(
             await page.evaluate(

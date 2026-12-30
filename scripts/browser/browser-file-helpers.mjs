@@ -70,3 +70,16 @@ export async function downloadText(page, button) {
   for await (const chunk of stream) text += chunk;
   return text;
 }
+
+// Stable three direct destinations plus More. Tests must use the actual
+// disclosure for overflowed pages, not keyboard shortcuts or hidden nodes.
+export async function navigateTab(page, name, dock = page.locator('nav:visible')) {
+  let trigger = dock.getByRole('button', { name, exact: true });
+  if (!(await trigger.isVisible())) {
+    const more = dock.getByRole('button', { name: /^(More|Lainnya)(,|$)/ });
+    await more.click();
+    trigger = dock.getByRole('button', { name, exact: true });
+  }
+  await trigger.click();
+  await page.getByRole('heading', { name, exact: true }).waitFor();
+}

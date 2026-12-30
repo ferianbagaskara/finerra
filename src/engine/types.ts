@@ -55,14 +55,34 @@ export interface SelfDebtItem {
   [key: string]: unknown;
 }
 
-export interface FinerraData {
-  schemaVersion: 1;
+export interface SelfPlanItem {
+  id: string;
+  name: string;
+  estimatedPrice: number;
+  usefulLifeMonths: number;
+  targetDate?: ISODate;
+  category?: string;
+  note?: string;
+  [key: string]: unknown;
+}
+
+interface FinanceDataFields {
   meta: FinerraMeta;
   accounts: Account[];
   snapshots: Snapshot[];
   selfDebtItems: SelfDebtItem[];
   [key: string]: unknown;
 }
+
+// V1 remains intact until Self-Plan is explicitly used. Older clients reject V2.
+export interface FinerraDataV1 extends FinanceDataFields {
+  schemaVersion: 1;
+}
+export interface FinerraDataV2 extends FinanceDataFields {
+  schemaVersion: 2;
+  selfPlanItems: SelfPlanItem[];
+}
+export type FinerraData = FinerraDataV1 | FinerraDataV2;
 
 // --- Derived Wealth View Models ---
 

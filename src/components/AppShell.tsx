@@ -1,14 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Clock,
   Eye,
   EyeOff,
-  LayoutDashboard,
   Plus,
-  TrendingUp,
-  Wallet,
 } from 'lucide-react';
-import type { FinerraTab } from '../store/useFinerraStore';
 import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
 import { ConflictBanner } from './ConflictBanner';
@@ -20,24 +15,14 @@ import { FinerraLogo } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 import { MAIN_CONTENT_ID, SkipToMain } from './SkipToMain';
 
-interface NavItem {
-  id: FinerraTab;
-  label: string;
-  icon: React.FC<{ className?: string }>;
-}
-
-const NAV_ITEMS: readonly NavItem[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'wealth', label: 'Wealth', icon: Wallet },
-  { id: 'self_debt', label: 'Self-Debt', icon: Clock },
-  { id: 'insights', label: 'Insights', icon: TrendingUp },
-] as const;
+import { WorkspaceNavigation } from './WorkspaceNavigation';
 
 interface AppShellProps {
   children: React.ReactNode;
   demo?: { onExit: () => void };
   onOpenBulkUpdate: () => void;
   onOpenAddPurchase: () => void;
+  onOpenAddPlan?: () => void;
   dataExportsOpen?: boolean;
   onDataExportsOpenChange?: (open: boolean) => void;
 }
@@ -47,12 +32,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   demo,
   onOpenBulkUpdate,
   onOpenAddPurchase,
+  onOpenAddPlan,
   dataExportsOpen,
   onDataExportsOpenChange,
 }) => {
   const { t } = useI18n();
   const activeTab = useFinerraView((s) => s.activeTab);
-  const setActiveTab = useFinerraView((s) => s.setActiveTab);
   const privacyBlur = useFinerraView((s) => s.privacyBlur);
   const togglePrivacyBlur = useFinerraView((s) => s.togglePrivacyBlur);
 
@@ -64,10 +49,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
 
   const isSelfDebtTab = activeTab === 'self_debt';
-  const primaryCtaLabel = isSelfDebtTab
+  const isSelfPlanTab = activeTab === 'self_plan';
+  const primaryCtaLabel = isSelfPlanTab ? t.selfPlan.addPlan : isSelfDebtTab
     ? t.shell.addPurchase
     : t.shell.updateBalances;
-  const handlePrimaryCta = isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
+  const handlePrimaryCta = isSelfPlanTab ? onOpenAddPlan : isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
 
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
@@ -83,30 +69,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             />
           </div>
 
-          {/* Center: Desktop Floating Pill Nav Dock */}
-          <nav
-            aria-label={t.nav.primaryAria}
-            className="hidden h-erra-nav-desktop items-center gap-erra-nav-gap rounded-erra-pill border border-border-hairline bg-elevated p-erra-nav-padding-desktop min-[60rem]:flex"
-          >
-            {NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex h-erra-nav-item-desktop cursor-pointer items-center justify-center whitespace-nowrap rounded-erra-pill px-3.5 text-erra-nav font-semibold min-[67.5rem]:px-4 ${
-                    active
-                      ? 'bg-pill-active text-pill-active-ink'
-                      : 'text-ink-muted-subtle hover:bg-subtle hover:text-ink-primary'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          <WorkspaceNavigation />
 
           {/* Right: File Status Pill · Privacy Toggle · Settings Gear · Primary CTA */}
           <div className="flex shrink-0 items-center justify-end gap-1.5 max-[360px]:gap-1 md:gap-2">
@@ -152,7 +115,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={handlePrimaryCta}
                 aria-label={primaryCtaLabel}
-                className="inline-flex h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-erra-pill bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[60rem]:h-erra-control-desktop min-[60rem]:w-auto min-[60rem]:px-4"
+                className={`${isSelfPlanTab ? "hidden min-[60rem]:inline-flex" : "inline-flex"} h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-erra-pill bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[60rem]:h-erra-control-desktop min-[60rem]:w-auto min-[60rem]:px-4`}
               >
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden min-[60rem]:inline">
@@ -196,34 +159,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {children}
       </main>
 
-      {/* Mobile & Tablet Floating Bottom Pill Nav */}
-      <nav
-        aria-label={t.nav.mobileAria}
-        className="fixed inset-x-erra-nav-outer-gap bottom-[calc(var(--erra-navigation-bottom-offset)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[448px] rounded-erra-pill border border-border-hairline bg-elevated p-erra-nav-padding-mobile min-[60rem]:hidden"
-      >
-        <div className="grid grid-cols-4 gap-erra-nav-gap">
-          {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.id;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveTab(item.id)}
-                className={`flex min-h-erra-nav-item-mobile min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-erra-pill px-1 py-1 text-erra-nav-mobile font-semibold ${
-                  active
-                    ? 'bg-pill-active text-pill-active-ink'
-                    : 'text-ink-muted-subtle hover:bg-subtle hover:text-ink-primary'
-                }`}
-              >
-                <Icon className="size-erra-icon" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <WorkspaceNavigation mobile />
 
       {!demo && (
         <DataExportsModal open={fileMenuOpen} onOpenChange={setFileMenuOpen} />

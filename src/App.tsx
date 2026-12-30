@@ -3,7 +3,7 @@ import { ConnectionGate, WelcomeLoading } from './components/ConnectionGate';
 import { ReplaceDocumentDialog } from './components/ReplaceDocumentDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { FileSaveAnnouncement } from './components/FileSaveAnnouncement';
-import type { Account, LiquidityTier, SelfDebtItem } from './engine/types';
+import type { Account, LiquidityTier, SelfDebtItem, SelfPlanItem } from './engine/types';
 import {
   resolveAddTargetForTab,
   useKeyboardShortcuts,
@@ -29,6 +29,12 @@ const WealthPage = lazy(() =>
 );
 const SelfDebtPage = lazy(() =>
   import('./pages/SelfDebtPage').then((m) => ({ default: m.SelfDebtPage })),
+);
+const SelfPlanPage = lazy(() =>
+  import('./pages/SelfPlanPage').then((m) => ({ default: m.SelfPlanPage })),
+);
+const SelfPlanDialog = lazy(() =>
+  import('./components/SelfPlanDialog').then((m) => ({ default: m.SelfPlanDialog })),
 );
 const InsightsPage = lazy(() =>
   import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
@@ -135,6 +141,8 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
     item: null,
   });
 
+  const [planDialog, setPlanDialog] = useState<{ item: SelfPlanItem | null; mode: 'edit' | 'purchase' } | null>(null);
+
   useEffect(() => {
     if (!useFinerraStore.getState().isHydrated) void hydrateStorage();
     const unsubFocus = registerWindowFocusCheck(async () => {
@@ -154,6 +162,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
       overview: 'Overview',
       wealth: 'Wealth',
       self_debt: 'Self-Debt',
+      self_plan: 'Self-Plan',
       insights: 'Insights',
     } as const;
     document.title = `${labelMap[activeTab]} · Finerra`;
@@ -165,6 +174,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
       setDataExportsOpen(false);
       setAccountModal({ open: false, account: null });
       setSelfDebtModal({ open: false, item: null });
+      setPlanDialog(null);
     }
   }, [isDocumentOpen]);
 
@@ -187,13 +197,20 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
     [],
   );
 
+  const openAddPlan = useCallback(() => setPlanDialog({ item: null, mode: 'edit' }), []);
+  const openEditPlan = useCallback((item: SelfPlanItem) => setPlanDialog({ item, mode: 'edit' }), []);
+  const openPurchasePlan = useCallback((item: SelfPlanItem) => setPlanDialog({ item, mode: 'purchase' }), []);
+
   const handleOpenAddForTab = useCallback(() => {
-    if (resolveAddTargetForTab(activeTab) === 'self_debt') {
+    const target = resolveAddTargetForTab(activeTab);
+    if (target === 'self_plan') {
+      openAddPlan();
+    } else if (target === 'self_debt') {
       openAddPurchase();
     } else {
       openAddAccount();
     }
-  }, [activeTab, openAddAccount, openAddPurchase]);
+  }, [activeTab, openAddAccount, openAddPurchase, openAddPlan]);
 
   const handleQuickSave = useCallback(() => {
     void quickSave();
@@ -204,6 +221,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
     dataExportsOpen ||
     accountModal.open ||
     selfDebtModal.open ||
+    planDialog !== null ||
     pendingReplacement !== null;
 
   useKeyboardShortcuts({
@@ -240,6 +258,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
         <AppShell
           onOpenBulkUpdate={openBulkUpdate}
           onOpenAddPurchase={openAddPurchase}
+          onOpenAddPlan={openAddPlan}
           dataExportsOpen={dataExportsOpen}
           onDataExportsOpenChange={setDataExportsOpen}
         >
@@ -278,10 +297,12 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
                 }}
               />
             )}
+            {activeTab === 'self_plan' && <SelfPlanPage onAddPlan={openAddPlan} onEditPlan={openEditPlan} onPurchasePlan={openPurchasePlan} />}
             {activeTab === 'insights' && <InsightsPage />}
           </Suspense>
 
           <Suspense fallback={null}>
+            {planDialog && <SelfPlanDialog item={planDialog.item} mode={planDialog.mode} onOpenChange={(open) => { if (!open) setPlanDialog(null); }} />}
             {bulkUpdateOpen && (
               <BulkUpdateDrawer
                 open={bulkUpdateOpen}

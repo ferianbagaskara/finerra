@@ -38,3 +38,8 @@ description: Provides exact mathematical formulas, date clamping rules, and hist
 - **Historical Trends (Insights):** For each month point `D` (closed month-end, or `today` for the current month), an item counts as active on `D` iff `boughtDate <= D && D < refreshDate && (!closedEarlyDate || D < closedEarlyDate)`.
   - `monthlyBurnTrend[M]` = `Math.round(sum(rawMonthlyBurn of active items on D))`
   - `activeItemCountTrend[M]` = `count(active items on D)`
+
+## 4. Self-Plan (`src/engine/selfPlan.ts`)
+- A plan is a separate not-yet-purchased record, never included in actual wealth, purchase totals, historical series or Overview.
+- Estimate from the optional target date or today's date, add 1–1200 whole months with existing end-of-month clamping, divide estimated price by exact calendar days and multiply by 30. Round once for aggregate estimated monthly cost; do not treat it as a monthly bill.
+- Only explicit reviewed purchase conversion calculates actual refresh date from bought date and actual useful life, moves the stable plan ID into Self-Debt, preserves the original plan as provenance and does not debit any balance. One existing file-only verified mutation; no partial commit.

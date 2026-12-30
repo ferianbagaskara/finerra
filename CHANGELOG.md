@@ -5,6 +5,7 @@ This log records user-visible and maintenance changes, following the structure o
 ## [Unreleased]
 
 ### Added
+- Standalone Self-Plan for not-yet-bought purchases, estimates, optional details and reviewed one-write conversion to actual Self-Debt. Explicit format-v2 upgrade on first plan save; existing v1 records remain intact, and older builds reject v2.
 - Required native accessibility verification and optional integrity-pinned external WCAG audit; first-use empty-file guidance without a forced tour.
 - Repeatable native-capability and read-only production UI checks for Chromium, Firefox and WebKit, a stable v1.0 candidate checklist and an origin-isolation migration plan.
 - Independent browser-profile JSON handoff, exact download/reopen and materialized stale-file recovery verification.
@@ -12,6 +13,7 @@ This log records user-visible and maintenance changes, following the structure o
 - Reproducible local performance diagnostics, release checklist and automated version/lockfile/changelog consistency check.
 
 ### Changed
+- Both navigation docks cap visible slots at four: Overview, Wealth, Self-Debt and More; overflow remains keyboard-accessible with an active marker.
 - Share native File/Settings disclosure behavior, skip navigation and currency option rendering across Finerra entry points.
 - Organize static checks, browser verification and optional benchmarks by responsibility; keep existing npm commands, public URLs and retained recovery/migration fixtures. Refresh the user-first README.
 - Align welcome, file switching and loading to shared Erra geometry, responsive control sizes, left-aligned copy, demo and privacy sections. Keep Finerra-specific new-file currency choice, example data, recovery and reconnect actions.
