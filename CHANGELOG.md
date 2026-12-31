@@ -25,6 +25,7 @@ This log records user-visible and maintenance changes, following the structure o
 - Documented safe cross-device transfer, external synchronization limitations and the physical-device release checks.
 
 ### Fixed
+- Deferred dialog close restores the opener only when focus has not already moved to another usable workspace control.
 - Preserve legal high-magnitude monetary cents passed to the display formatter without an intermediate scaled floating-point rounding error; domain rounding, calculations and exact stored values stay unchanged.
 - Compact Wealth tables keep the complete account balance onscreen, with dates under account names and every sort key still available.
 - Preserve keyboard focus for inline history and destructive confirmation, expose truthful save/error status and private-value alternatives, and prevent header/popover clipping at enlarged text.

@@ -355,28 +355,34 @@ try {
 
   // Standard 560px modals & drawer checks
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: /Update balances/i }).click();
+  const updateTrigger = page.getByRole('button', { name: /Update balances/i });
+  await updateTrigger.click();
   const drawer = page.getByRole('dialog');
   await drawer.waitFor();
   assert.equal(Math.round((await drawer.boundingBox()).width), 560, 'BulkUpdateDrawer width');
   await page.keyboard.press('Escape');
   await drawer.waitFor({ state: 'hidden' });
+  await updateTrigger.and(page.locator(':focus')).waitFor();
 
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
-  await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
+  const accountTrigger = page.getByRole('button', { name: 'Add account', exact: true }).first();
+  await accountTrigger.click();
   const accModal = page.getByRole('dialog');
   await accModal.waitFor();
   assert.equal(Math.round((await accModal.boundingBox()).width), 560, 'AccountModal width');
   await page.keyboard.press('Escape');
   await accModal.waitFor({ state: 'hidden' });
+  await accountTrigger.and(page.locator(':focus')).waitFor();
 
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Self-Debt', exact: true }).click();
-  await page.getByRole('button', { name: /Add purchase/i }).click();
+  const purchaseTrigger = page.getByRole('button', { name: /Add purchase/i });
+  await purchaseTrigger.click();
   const sdModal = page.getByRole('dialog');
   await sdModal.waitFor();
   assert.equal(Math.round((await sdModal.boundingBox()).width), 560, 'SelfDebtModal width');
   await page.keyboard.press('Escape');
   await sdModal.waitFor({ state: 'hidden' });
+  await purchaseTrigger.and(page.locator(':focus')).waitFor();
 
   const fileTrigger = page.getByRole('button', { name: /File status and actions/i });
   await fileTrigger.click();
@@ -386,6 +392,9 @@ try {
   assert.equal(Math.round((await exportModal.boundingBox()).width), 560, 'DataExportsModal width');
   await page.keyboard.press('Escape');
   await exportModal.waitFor({ state: 'hidden' });
+  // A hidden dialog can precede Radix's deferred opener restoration.
+  // Prove normal close restored focus before starting a separate journey.
+  await fileTrigger.and(page.locator(':focus')).waitFor();
   mark('desktop-1440-geometry-and-560px-dialogs');
 
   // 5. Keyboard flows & popover coordination
@@ -413,6 +422,40 @@ try {
   await page.getByText(/Chart hidden in privacy mode/i).waitFor();
   await page.keyboard.press('Shift+H');
   mark('keyboard-shortcuts-popover-coordination-privacy');
+
+  // Exercise the real unmount autofocus ordering deterministically. In the
+  // hosted failure the export dialog was already gone, but the deferred
+  // Radix FocusScope event still tried to restore focus to File. Model a
+  // newer workspace action arriving before that callback, without delaying
+  // the browser or making the normal journey's focus assertions weaker.
+  const rawBeforeFocusHandoff = await disk(page, 'finance-data.json');
+  const writesBeforeFocusHandoff = await page.evaluate(() => window.__writes);
+  await fileTrigger.click();
+  await page.getByRole('button', { name: /Data & CSV exports/i }).click();
+  await exportModal.waitFor();
+  await exportModal.evaluate((element) => {
+    window.__focusHandoffReached = false;
+    element.addEventListener('focusScope.autoFocusOnUnmount', () => {
+      const next = document.querySelector('button[aria-label="Open settings"]');
+      next.focus();
+      next.click();
+      window.__focusHandoffReached = document.activeElement === next;
+    }, { once: true });
+  });
+  await page.keyboard.press('Escape');
+  await exportModal.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.__focusHandoffReached === true);
+  const handoff = await settingsBtn.evaluate((element) => element === document.activeElement);
+  assert.equal(handoff, true, 'Deferred dialog close must not steal a newer valid Settings focus');
+  await page.getByRole('group', { name: 'Settings', exact: true }).waitFor();
+  assert.equal(await settingsBtn.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await settingsBtn.and(page.locator(':focus')).waitFor();
+  assert.equal(await settingsBtn.getAttribute('aria-expanded'), 'false');
+  assert.equal(await disk(page, 'finance-data.json'), rawBeforeFocusHandoff);
+  assert.equal(await page.evaluate(() => window.__writes), writesBeforeFocusHandoff);
+  mark('deferred-dialog-focus-handoff-preserves-newer-workspace-focus-and-file-bytes');
+
 
   // Cross-viewport x Light/Dark overflow + 960px header collision + mobile dock/popovers
   for (const theme of ['light', 'dark']) {
