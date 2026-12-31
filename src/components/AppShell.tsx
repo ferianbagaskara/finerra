@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Eye,
   EyeOff,
-  Plus,
 } from 'lucide-react';
 import { useFinerraView } from '../store/useFinerraView';
 import { useI18n } from '../store/useLanguageStore';
@@ -16,11 +15,14 @@ import { SettingsPopover } from './SettingsPopover';
 import { MAIN_CONTENT_ID, SkipToMain } from './SkipToMain';
 
 import { WorkspaceNavigation } from './WorkspaceNavigation';
+import { WorkspacePrimaryAction } from './WorkspacePrimaryAction';
+import { getSelfPlanItems } from '../engine/selfPlan';
 
 interface AppShellProps {
   children: React.ReactNode;
   demo?: { onExit: () => void };
   onOpenBulkUpdate: () => void;
+  onOpenAddAccount?: () => void;
   onOpenAddPurchase: () => void;
   onOpenAddPlan?: () => void;
   dataExportsOpen?: boolean;
@@ -31,6 +33,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
   demo,
   onOpenBulkUpdate,
+  onOpenAddAccount,
   onOpenAddPurchase,
   onOpenAddPlan,
   dataExportsOpen,
@@ -38,6 +41,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const { t } = useI18n();
   const activeTab = useFinerraView((s) => s.activeTab);
+  const previousTab = useRef(activeTab);
+  useLayoutEffect(() => {
+    if (previousTab.current === activeTab) return;
+    previousTab.current = activeTab;
+    // Changing destinations starts the new page at its heading. Do not reset
+    // scroll on an ordinary edit, preference change, or same-tab resume.
+    window.scrollTo(0, 0);
+  }, [activeTab]);
   const privacyBlur = useFinerraView((s) => s.privacyBlur);
   const togglePrivacyBlur = useFinerraView((s) => s.togglePrivacyBlur);
 
@@ -48,12 +59,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   const fileMenuOpen = dataExportsOpen ?? internalFileMenuOpen;
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
 
+  const hasAccounts = useFinerraView((s) => s.data.accounts.length > 0);
+  const emptyActual = useFinerraView((s) => s.data.accounts.length === 0 && s.data.snapshots.length === 0 && s.data.selfDebtItems.length === 0);
+  const hasPlans = useFinerraView((s) => getSelfPlanItems(s.data).length > 0);
   const isSelfDebtTab = activeTab === 'self_debt';
   const isSelfPlanTab = activeTab === 'self_plan';
+  const needsFirstAccount = !hasAccounts && !isSelfDebtTab && !isSelfPlanTab;
   const primaryCtaLabel = isSelfPlanTab ? t.selfPlan.addPlan : isSelfDebtTab
-    ? t.shell.addPurchase
-    : t.shell.updateBalances;
-  const handlePrimaryCta = isSelfPlanTab ? onOpenAddPlan : isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
+    ? t.shell.addPurchase : needsFirstAccount ? t.overview.addFirstAccount : t.shell.updateBalances;
+  const handlePrimaryCta = isSelfPlanTab ? onOpenAddPlan : isSelfDebtTab ? onOpenAddPurchase : needsFirstAccount ? onOpenAddAccount : onOpenBulkUpdate;
+  const contextualPrimary = (activeTab === 'overview' && emptyActual) || (isSelfPlanTab && !hasPlans);
 
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
@@ -110,18 +125,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               }
             />
 
-            {!demo && (
-              <button
-                type="button"
-                onClick={handlePrimaryCta}
-                aria-label={primaryCtaLabel}
-                className={`${isSelfPlanTab ? "hidden min-[60rem]:inline-flex" : "inline-flex"} h-erra-control-touch w-erra-control-touch shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-erra-pill bg-cta-marigold px-0 text-[14px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover min-[60rem]:h-erra-control-desktop min-[60rem]:w-auto min-[60rem]:px-4`}
-              >
-                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden min-[60rem]:inline">
-                  {primaryCtaLabel}
-                </span>
-              </button>
+            {!demo && !contextualPrimary && handlePrimaryCta && (
+              <WorkspacePrimaryAction placement="desktop" label={primaryCtaLabel} onClick={handlePrimaryCta}
+                kind={isSelfDebtTab || isSelfPlanTab || needsFirstAccount ? 'add' : 'update'} />
             )}
           </div>
         </div>
@@ -137,7 +143,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <h2 tabIndex={-1} autoFocus className="text-[14px] font-semibold">
                 {t.comfort.demoTitle}
               </h2>
-              <p className="mt-1 text-[12px] text-ink-muted">
+              <p className="mt-1 text-[14px] text-ink-muted">
                 {t.comfort.demoDescription}
               </p>
             </div>

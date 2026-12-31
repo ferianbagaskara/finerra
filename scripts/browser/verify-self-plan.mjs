@@ -327,6 +327,8 @@ try {
       await dialog.getByRole('button',{name:'Move to Self-Debt',exact:true}).click();
       await p.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();
       assert.equal(await p.page.getByText('Purchase saved to Self-Debt.',{exact:true}).count(),0);
+      await p.page.getByText('File save is unconfirmed.',{exact:false}).waitFor();
+      assert.equal(await p.page.getByText('Your local file is not updated.',{exact:false}).count(),0);
       const committedRaw=await disk(p.page), committed=JSON.parse(committedRaw);
       assert.equal(await writes(p),1);assert.equal(committed.selfPlanItems.length,1);assert.equal(committed.selfDebtItems.length,2);
       assert.deepEqual(committed.selfDebtItems[1].convertedFromPlan,plans.selfPlanItems[0]);

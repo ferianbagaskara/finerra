@@ -5,6 +5,8 @@ This log records user-visible and maintenance changes, following the structure o
 ## [Unreleased]
 
 ### Added
+- Keyboard-shortcut discovery and a persistent local opt-out for single-key shortcuts, plus direct access to the Wealth account list.
+- Keyboard- and touch-accessible chart value summaries and expandable tables in Overview and Insights, removed entirely while amounts are hidden.
 - Standalone Self-Plan for not-yet-bought purchases, estimates, optional details and reviewed one-write conversion to actual Self-Debt. Explicit format-v2 upgrade on first plan save; existing v1 records remain intact, and older builds reject v2.
 - Required native accessibility verification and optional integrity-pinned external WCAG audit; first-use empty-file guidance without a forced tour.
 - Repeatable native-capability and read-only production UI checks for Chromium, Firefox and WebKit, a stable v1.0 candidate checklist and an origin-isolation migration plan.
@@ -13,6 +15,8 @@ This log records user-visible and maintenance changes, following the structure o
 - Reproducible local performance diagnostics, release checklist and automated version/lockfile/changelog consistency check.
 
 ### Changed
+- Keep the Erra shell while labelling compact-screen primary tasks, placing first-account and first-plan actions in context, and clarifying current-file handoff and actual balance recency.
+- Use readable body-size explanations/errors, truthful recovery-save wording, read-only demo guidance and clearer purchase-cost terms in English and Bahasa Indonesia; full monetary summaries wrap instead of clipping.
 - Both navigation docks cap visible slots at four: Overview, Wealth, Self-Debt and More; overflow remains keyboard-accessible with an active marker.
 - Share native File/Settings disclosure behavior, skip navigation and currency option rendering across Finerra entry points.
 - Organize static checks, browser verification and optional benchmarks by responsibility; keep existing npm commands, public URLs and retained recovery/migration fixtures. Refresh the user-first README.
@@ -21,6 +25,8 @@ This log records user-visible and maintenance changes, following the structure o
 - Documented safe cross-device transfer, external synchronization limitations and the physical-device release checks.
 
 ### Fixed
+- Preserve legal high-magnitude monetary cents passed to the display formatter without an intermediate scaled floating-point rounding error; domain rounding, calculations and exact stored values stay unchanged.
+- Compact Wealth tables keep the complete account balance onscreen, with dates under account names and every sort key still available.
 - Preserve keyboard focus for inline history and destructive confirmation, expose truthful save/error status and private-value alternatives, and prevent header/popover clipping at enlarged text.
 - Normalize native select field appearance across browser engines while retaining native controls and system arrows in forced-colors mode.
 - Reject malformed, negative, over-precision or unrepresentable initial balances, purchase prices and resale amounts without silently sanitizing, rounding or clamping. Empty optional amounts and explicit zero remain distinct.

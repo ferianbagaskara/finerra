@@ -16,7 +16,7 @@ export const PrivacyValue: React.FC<PrivacyValueProps> = ({
 
   if (privacyBlur) {
     return (
-      <span>
+      <span className="relative">
         <span aria-hidden="true" data-numeric="true" className={`tabular-nums inline-block blur-[6px] select-none transition-[filter] duration-150 ${className}`}>{children}</span>
         <span className="sr-only">{t.common.hiddenValue}</span>
       </span>

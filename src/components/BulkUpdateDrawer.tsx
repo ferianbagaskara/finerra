@@ -229,7 +229,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                 {t.bulkDrawer.title}
               </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
+              <Dialog.Description className="mt-0.5 text-[14px] text-ink-muted">
                 {t.bulkDrawer.description}
               </Dialog.Description>
             </div>
@@ -270,7 +270,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 role="alert"
                 className="mb-3 rounded-xl border border-border-hairline p-3"
               >
-                <p className="text-[13px]">{t.comfort.confirmDateChange}</p>
+                <p className="text-[14px]">{t.comfort.confirmDateChange}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -293,7 +293,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               </div>
             )}
             {stale && (
-              <p role="alert" className="mb-3 text-[13px] text-delta-down">
+              <p role="alert" className="mb-3 text-[14px] text-delta-down">
                 {t.comfort.staleDrawer}
               </p>
             )}
@@ -366,11 +366,11 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                     view.updatedAt,
                                     today,
                                   ) && (
-                                    <p className="text-[12px] font-medium text-ink-muted">
+                                    <p className="text-[14px] font-medium text-ink-muted">
                                       {t.comfort.needsReview}
                                     </p>
                                   )}
-                                  <p className="mt-0.5 text-[12px] text-ink-muted tabular-nums">
+                                  <p className="mt-0.5 text-[14px] text-ink-muted tabular-nums">
                                     {t.bulkDrawer.prevMeta(
                                       formatCurrency(
                                         base?.balance ?? 0,
@@ -418,7 +418,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                       className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] font-medium text-ink-primary tabular-nums outline-none disabled:opacity-50"
                                     />
                                   </label>
-                                  {invalidBalance && <p id={`bulk-error-${view.account.id}`} className="text-left text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
+                                  {invalidBalance && <p id={`bulk-error-${view.account.id}`} className="text-left text-[14px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
                                   {rowDelta !== 0 && (
                                     <span
                                       className={`text-[11px] font-medium whitespace-nowrap tabular-nums ${
@@ -457,8 +457,8 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                 placeholder={t.bulkDrawer.notePlaceholder}
                                 className="w-full rounded-lg border border-border-hairline bg-canvas/50 px-2.5 py-1.5 text-[16px] min-[960px]:text-[12px] text-ink-primary disabled:opacity-50 placeholder:text-ink-muted/70 outline-none focus:border-ink-slate dark:bg-elevated/60"
                               />
-                              {noteNeedsBalance && <p id={`bulk-note-error-${view.account.id}`} className="text-[12px] text-delta-down">{t.bulkDrawer.noteNeedsBalance}</p>}
-                              {noteOnly && <p className="text-[12px] text-ink-muted">{t.bulkDrawer.noteOnly}</p>}
+                              {noteNeedsBalance && <p id={`bulk-note-error-${view.account.id}`} className="text-[14px] text-delta-down">{t.bulkDrawer.noteNeedsBalance}</p>}
+                              {noteOnly && <p className="text-[14px] text-ink-muted">{t.bulkDrawer.noteOnly}</p>}
                             </div>
                           );
                         })}
@@ -469,7 +469,8 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               </div>
             )}
             {orderedAccountIds.length > 0 && (
-              <div className="mt-3 space-y-1 text-[12px] text-ink-muted">
+              <div className="mt-3 space-y-1 text-[14px] text-ink-muted">
+                <p>{t.comfort.unchangedHint}</p>
                 <p>{t.comfort.dateChangeHint}</p>
                 <p>{t.comfort.reviewRule}</p>
               </div>
@@ -495,17 +496,17 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           {/* Persistent review / Save footer */}
           <div className="shrink-0 border-t border-border-hairline bg-surface px-4 py-2 min-[960px]:px-5 min-[960px]:py-3">
             <p
-              className="mb-1 text-[12px] text-ink-muted tabular-nums"
+              className="mb-1 text-[14px] text-ink-muted tabular-nums"
               aria-live="polite"
             >
               {t.bulkDrawer.changedCount(balanceChangedIds.length, noteOnlyIds.length)}
             </p>
-            <p aria-live="polite" aria-atomic="true" className="mb-2 text-[12px] text-ink-muted">
+            <p aria-live="polite" aria-atomic="true" className={invalidBalanceIds.length > 0 || noteNeedsBalanceIds.length > 0 ? "mb-2 text-[14px] text-ink-muted" : "sr-only"}>
               {invalidBalanceIds.length > 0
                 ? t.bulkDrawer.invalidBalance
                 : noteNeedsBalanceIds.length > 0
                   ? t.bulkDrawer.noteNeedsBalance
-                  : t.comfort.unchangedHint}
+                  : ''}
             </p>
             <div className="grid grid-cols-2 items-baseline gap-3">
               <div className="min-w-0">

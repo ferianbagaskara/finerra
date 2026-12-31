@@ -76,7 +76,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                 {t.dataExports.title}
               </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
+              <Dialog.Description className="mt-0.5 text-[14px] text-ink-muted">
                 {t.dataExports.description}
               </Dialog.Description>
             </div>
@@ -98,7 +98,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                 />
                 <span className="truncate">{statusLabel}</span>
               </div>
-              <p className="mt-1 pl-4 text-[12px] text-ink-muted">
+              <p className="mt-1 pl-4 text-[14px] text-ink-muted">
                 {storageMode === 'file_system'
                   ? t.dataExports.modeFileSystem
                   : t.dataExports.modeFallback}

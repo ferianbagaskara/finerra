@@ -57,8 +57,8 @@
 - **Format compatibility:** v1 opens and ordinary edits stay v1, with no automatic rewriting or default plan insertion. First explicit plan save changes the document to v2, requiring `selfPlanItems`; never downgrade after deletion or conversion. Reject duplicate/colliding plan and purchase IDs, malformed/over-limit input, invalid dates/life (1–1200 months), and refuse migration if v1 already has a custom `selfPlanItems` extension. Older app builds reject v2; keep separate backups and use current builds. Existing backup/export contracts preserved; JSON contains all plans, existing CSV exports remain actual-only.
 
 ## 5. Desktop Ergonomics & Mobile Responsiveness
-- **Desktop shortcuts:** `1`–`5` navigation (4 Insights, 5 Self-Plan), `U` open `BulkUpdateDrawer`, `N` add new account/item, `Shift + H` privacy blur, `Esc` dismiss modal/drawer.
-- **Mobile/Tablet:** Compact top header, sticky bottom tab bar, visible privacy-blur toggle button, full-height drawers, and clean stacked/scrollable tables.
+- **Desktop shortcuts (single-key group can be turned off in Settings → Keyboard shortcuts):** `1`–`5` navigation (4 Insights, 5 Self-Plan), `U` open `BulkUpdateDrawer`, `N` add new account/item, `Shift + H` privacy blur, `Esc` dismiss modal/drawer.
+- **Mobile/Tablet:** Compact top header, sticky bottom tab bar, visible privacy-blur toggle button, labelled page-level primary action and clean stacked/scrollable tables. First-use Overview/Self-Plan actions are contextual; Wealth provides direct Add account and View accounts access before the list.
 - **`BulkUpdateDrawer`:** Auto-select on focus, `Enter` advances to next field, `Ctrl/Cmd + Enter` saves, live projected total & delta footer.
 - **Safety UX:** Backdrop-click dismissal on all drawers/modals, 2-step 5-second auto-resetting delete confirmations (deleting an account warns that its snapshot history will be removed), and 2.5s auto-dismiss `Toast` notifications.
 

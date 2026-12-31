@@ -273,7 +273,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                 {isEdit ? t.selfDebtModal.editTitle : t.selfDebtModal.addTitle}
               </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
+              <Dialog.Description className="mt-0.5 text-[14px] text-ink-muted">
                 {t.selfDebtModal.description}
                {' '} {t.comfort.debtExplanation}
               </Dialog.Description>
@@ -336,7 +336,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                       className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
                     />
                   </div>
-                  <p id="purchase-amount-error" aria-live="polite" className={priceInput.raw.trim() !== '' && invalidPrice ? 'mt-1 text-[12px] text-delta-down' : 'sr-only'}>{priceInput.raw.trim() !== '' && invalidPrice ? t.selfDebtModal.errPricePositive : ''}</p>
+                  <p id="purchase-amount-error" aria-live="polite" className={priceInput.raw.trim() !== '' && invalidPrice ? 'mt-1 text-[14px] text-delta-down' : 'sr-only'}>{priceInput.raw.trim() !== '' && invalidPrice ? t.selfDebtModal.errPricePositive : ''}</p>
                 </div>
 
                 <div>
@@ -455,7 +455,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               </div>
 
               {formError && (
-                <p role="alert" className="text-[12px] font-medium text-delta-down">
+                <p role="alert" className="text-[14px] font-medium text-delta-down">
                   {formError}
                 </p>
               )}
@@ -562,11 +562,11 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                           </div>
                         </div>
 
-                        <p id="resale-amount-error" aria-live="polite" className={resale.kind === 'invalid' ? 'text-[12px] text-delta-down' : 'sr-only'}>{resale.kind === 'invalid' ? t.selfDebtModal.errResaleInvalid : ''}</p>
-                        <p id="close-date-error" aria-live="polite" className={!validCloseDate ? 'text-[12px] text-delta-down' : 'sr-only'}>{!validCloseDate ? t.selfDebtModal.invalidCloseDateToast : ''}</p>
+                        <p id="resale-amount-error" aria-live="polite" className={resale.kind === 'invalid' ? 'text-[14px] text-delta-down' : 'sr-only'}>{resale.kind === 'invalid' ? t.selfDebtModal.errResaleInvalid : ''}</p>
+                        <p id="close-date-error" aria-live="polite" className={!validCloseDate ? 'text-[14px] text-delta-down' : 'sr-only'}>{!validCloseDate ? t.selfDebtModal.invalidCloseDateToast : ''}</p>
                         {closeEarlyPreview?.realizedDailyCostRounded !== null &&
                           closeEarlyPreview?.realizedDailyCostRounded !== undefined && (
-                            <p className="text-[12px] text-ink-muted tabular-nums">
+                            <p className="text-[14px] text-ink-muted tabular-nums">
                               {t.selfDebtModal.realizedDailyCost}{' '}
                               <span className="font-semibold whitespace-nowrap text-ink-primary">
                                 {formatCurrency(

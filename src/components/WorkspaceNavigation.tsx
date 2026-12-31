@@ -134,7 +134,7 @@ export function WorkspaceNavigation({ mobile = false }: { mobile?: boolean }) {
             <span className="whitespace-nowrap">{item.label}</span>
           </button>;
         })}
-        <div ref={containerRef} className="relative min-w-0">
+        <div ref={containerRef} data-workspace-disclosure className="relative min-w-0">
           <button ref={triggerRef} type="button" aria-controls={panelId} aria-expanded={open}
             aria-current={activeInMore && !open ? 'page' : undefined}
             aria-label={activeInMore ? t.nav.moreCurrent(activeInMore.label) : t.nav.more}

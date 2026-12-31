@@ -262,6 +262,16 @@
 .native-select-wrap > select:disabled { cursor: not-allowed; }
 .native-select-wrap > select:disabled + .native-select-arrow { opacity: .65; }
 @media (forced-colors: active) {
+  /* Keep current/toggled states distinguishable when the OS removes fills. */
+  :where(button[aria-current="page"], button[aria-pressed="true"]) {
+    border: 1px solid Highlight;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+  button.bg-cta-marigold { border: 1px solid ButtonText; }
   .native-select-wrap > select {
     -webkit-appearance: auto;
     appearance: auto;
@@ -304,6 +314,7 @@
 }
 @media (pointer: coarse) {
   .erra-welcome-shell { --welcome-control: var(--erra-control-height-touch); }
+  .chart-data summary { min-height: var(--erra-control-height-touch); }
 }
 .erra-welcome-header { position: relative; z-index: 20; }
 .erra-welcome-header-inner {
@@ -361,6 +372,9 @@
 }
 .erra-welcome-actions { margin-top: 20px; }
 .erra-welcome-state-actions { margin-top: 12px; }
+@media (width <= 24rem) {
+  .erra-welcome-state .erra-welcome-control { padding-inline: 8px; }
+}
 .erra-welcome-control {
   display: inline-flex;
   align-items: center;
@@ -423,7 +437,7 @@
   padding: 12px;
   border-width: 1px;
   border-radius: var(--erra-control-input-radius);
-  font-size: 13px;
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
 }
 .erra-welcome-state {
@@ -451,7 +465,7 @@
 }
 .erra-welcome-help {
   margin: 8px 0 0;
-  font-size: var(--erra-typography-meta-size);
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
   color: var(--erra-color-muted);
 }
@@ -477,7 +491,7 @@
   align-items: flex-start;
   gap: 8px;
   color: var(--erra-color-muted);
-  font-size: var(--erra-typography-meta-size);
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
 }
 .erra-welcome-privacy > svg { flex: 0 0 16px; margin-top: 1px; }

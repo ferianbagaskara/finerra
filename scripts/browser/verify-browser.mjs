@@ -230,7 +230,7 @@ try {
 
   // 1. Boot, Font, Favicon, Clean URL
   await page.goto(url);
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   assert.equal(await page.title(), 'Finerra');
   assert.equal(page.url(), url, 'Base URL must remain clean');
   const fontLoaded = await page.evaluate(async () => {
@@ -278,7 +278,7 @@ try {
   assert.equal(await page.locator('input[type=file]').count(), 0);
   await chooseFile(page, '{not valid json', 'bad.json');
   await page.getByRole('alert').waitFor();
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   mark('invalid-json-rejected');
 
   // 4. Import synthetic data & test workspace geometry across 320/390/768/960/1440 x Light/Dark x 4 tabs
@@ -441,7 +441,7 @@ try {
             });
             const desktopNav = document.querySelector('nav[aria-label="Primary navigation"]');
             const headerBtns = [...document.querySelectorAll('header button')].filter(
-              (b) => !desktopNav.contains(b),
+              (b) => !desktopNav.contains(b) && b.getBoundingClientRect().width > 0,
             );
             mobileTouchOk = headerBtns.every((b) => {
               const r = b.getBoundingClientRect();
@@ -533,7 +533,7 @@ try {
     fileName: 'future.json',
   });
   await page.reload();
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await page.getByRole('button', { name: /Export preserved data/i }).waitFor();
   const corruptBefore = await readFallbackRecord(page);
   const corruptDownload = await downloadText(page, page.getByRole('button', { name: /Export preserved data/i }));
@@ -546,7 +546,7 @@ try {
   // 8. Dirty file failure: invalid/cancelled replacement preserves recovery; confirmed selection archives it.
   const seedForReplace = makeSyntheticData(1);
   await page.goto(url);
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await openFile(page, seedForReplace, 'active-doc.json');
   await page.evaluate(() => { window.__fileTest.failWrite = true; });
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
@@ -593,7 +593,7 @@ try {
   bootPage.setDefaultTimeout(6000);
   await attachCspMonitor(bootPage, 'boot-fallback');
   await bootPage.goto(url);
-  await bootPage.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await bootPage.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await bootPage.evaluate(async () => {
     localStorage.setItem('gimme-theme', 'dark');
     localStorage.setItem('sibling-key', 'safe');
@@ -613,7 +613,7 @@ try {
   await refreshBtn.waitFor({ state: 'visible', timeout: 8000 });
   await bootPage.unroute('**/assets/*.js');
   await refreshBtn.click();
-  await bootPage.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await bootPage.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   const afterRecovery = await bootPage.evaluate(async () => {
     const keys = 'caches' in window ? await caches.keys() : [];
     return {

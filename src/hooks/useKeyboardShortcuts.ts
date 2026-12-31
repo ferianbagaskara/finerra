@@ -112,7 +112,9 @@ export function handleShortcutKeyEvent(
     return true;
   }
 
-  if (!opts.enabled || event.shiftKey) {
+  const openDisclosure = typeof Element !== 'undefined' && event.target instanceof Element
+    && event.target.closest('[data-workspace-disclosure]')?.querySelector('[aria-expanded="true"]');
+  if (!opts.enabled || event.shiftKey || openDisclosure) {
     return false;
   }
 

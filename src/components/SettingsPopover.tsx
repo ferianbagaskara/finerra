@@ -9,6 +9,7 @@ import {
 import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { useThemeStore } from '../store/useThemeStore';
+import { useShortcutPreferences } from '../store/useShortcutPreferences';
 
 interface SettingsPopoverProps {
   showCurrency?: boolean;
@@ -33,7 +34,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 
   const heightClass = welcome ? 'erra-welcome-settings-control' : 'min-h-erra-control-touch min-[60rem]:min-h-erra-control-desktop';
   return (
-    <div ref={containerRef} className={`relative shrink-0 ${welcome ? 'erra-welcome-settings' : ''}`}>
+    <div ref={containerRef} data-workspace-disclosure className={`relative shrink-0 ${welcome ? 'erra-welcome-settings' : ''}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -62,7 +63,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           <div className="mt-[16px] flex flex-col gap-[16px]">
             {/* Section 1: Appearance */}
             <div>
-              <p className="mb-[6px] text-[12px] font-medium text-ink-muted">
+              <p className="mb-[6px] text-[14px] font-medium text-ink-muted">
                 {t.settings.appearance}
               </p>
               <div
@@ -101,7 +102,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 
             {/* Section 2: Language */}
             <div>
-              <p className="mb-[6px] text-[12px] font-medium text-ink-muted">
+              <p className="mb-[6px] text-[14px] font-medium text-ink-muted">
                 {t.settings.language}
               </p>
               <div
@@ -137,13 +138,39 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             </div>
 
             {/* Section 3: Currency (in-app only) */}
-            {showCurrency && <CurrencySettings />}
+            {showCurrency && <><ShortcutSettings /><CurrencySettings /></>}
           </div>
           </>}
         </div>
     </div>
   );
 };
+
+function ShortcutSettings() {
+  const { t } = useI18n();
+  const singleKey = useShortcutPreferences((s) => s.singleKey);
+  const setSingleKey = useShortcutPreferences((s) => s.setSingleKey);
+  return (
+    <details className="border-t border-border-hairline pt-2">
+      <summary className="min-h-erra-control-touch cursor-pointer py-3 text-[14px] font-semibold text-ink-primary min-[60rem]:min-h-erra-control-desktop">{t.settings.keyboardShortcuts}</summary>
+      <label className="flex min-h-erra-control-touch cursor-pointer items-center gap-3 text-[14px] font-medium">
+        <input type="checkbox" checked={singleKey} onChange={(e) => setSingleKey(e.target.checked)} className="size-4 shrink-0 cursor-pointer accent-ink-primary" />
+        {t.settings.singleKeyShortcuts}
+      </label>
+      <p className="mb-3 text-[14px] text-ink-muted">{t.settings.shortcutHint}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+        {[
+          ['1 / 2 / 3', `${t.nav.overview} / ${t.nav.wealth} / ${t.nav.selfDebt}`],
+          ['4 / 5', `${t.nav.insights} / ${t.selfPlan.title}`],
+          ['U', t.settings.updateShortcut],
+          ['N', t.settings.addShortcut],
+          ['Shift + H', t.settings.privacyShortcut],
+          ['Ctrl / Cmd + S', t.settings.saveShortcut],
+        ].map(([key, description]) => <React.Fragment key={key}><dt className="font-semibold">{key}</dt><dd className="text-ink-muted">{description}</dd></React.Fragment>)}
+      </dl>
+    </details>
+  );
+}
 
 function CurrencySettings() {
   const { t } = useI18n();
@@ -174,7 +201,7 @@ function CurrencySettings() {
         }}
         className="min-h-erra-control-touch w-full cursor-pointer rounded-xl border border-control-border bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-pill-active min-[60rem]:min-h-erra-control-desktop"
        />
-      <p className="mt-[6px] text-[11px] leading-snug text-ink-muted">
+      <p className="mt-[6px] text-[14px] leading-snug text-ink-muted">
         {t.settings.currencyCaption}
       </p>
     </div>
