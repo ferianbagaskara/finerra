@@ -24,6 +24,36 @@ const DECIMAL_FORMATTERS: Record<Language, Intl.NumberFormat> = {
   }),
 };
 
+// Display only: once scaled cents reach 2^51, binary64 spacing is half
+// a cent or more. Multiplication can change a legal exact displayed cent
+// (e.g. 40_000_000_000_000.02). Keep raw Number -> locale formatting
+// direct in that range, without modifying domain calculations.
+const COARSE_CENT_SCALE = 2 ** 51 / 100;
+function needsExactCentRounding(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) >= COARSE_CENT_SCALE;
+}
+
+// halfCeil matches Math.round's tie direction; exceptZero keeps the
+// established canonical zero sign. Small values retain legacy formatting.
+const exactCentOptions = {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  roundingMode: 'halfCeil',
+  signDisplay: 'exceptZero',
+} as const;
+const EXACT_CENT_FORMATTERS: Record<Language, Intl.NumberFormat> = {
+  en: new Intl.NumberFormat('en-US', exactCentOptions),
+  id: new Intl.NumberFormat('id-ID', exactCentOptions),
+};
+
+function formatExactCents(amount: number, currency: CurrencyCode, lang: Language, signed: boolean): string {
+  const parts = EXACT_CENT_FORMATTERS[lang].formatToParts(amount);
+  const sign = parts.some(part => part.type === 'minusSign') ? '-' :
+    signed && parts.some(part => part.type === 'plusSign') ? '+' : '';
+  const digits = parts.filter(part => part.type !== 'minusSign' && part.type !== 'plusSign').map(part => part.value).join('');
+  return `${sign}${getCurrencyPrefix(currency)}${digits}`;
+}
+
 const COMPACT_SMALL_FORMATTERS: Record<Language, Intl.NumberFormat> = {
   en: new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 0,
@@ -99,6 +129,7 @@ export function formatCurrency(
   currency: CurrencyCode = DEFAULT_CURRENCY,
   lang: Language = 'en',
 ): string {
+  if (needsExactCentRounding(amount)) return formatExactCents(amount, currency, lang, false);
   const rounded = roundTo2(amount);
   const abs = Math.abs(rounded);
   const formatted = DECIMAL_FORMATTERS[lang].format(abs);
@@ -111,6 +142,7 @@ export function formatSignedCurrency(
   currency: CurrencyCode = DEFAULT_CURRENCY,
   lang: Language = 'en',
 ): string {
+  if (needsExactCentRounding(amount)) return formatExactCents(amount, currency, lang, true);
   const rounded = roundTo2(amount);
   if (rounded > 0) return `+${formatCurrency(rounded, currency, lang)}`;
   return formatCurrency(rounded, currency, lang);

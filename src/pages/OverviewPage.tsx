@@ -19,6 +19,8 @@ import {
 } from '../engine/selfDebt';
 import { LIQUIDITY_TIERS, type MonthlyWealthPoint } from '../engine/types';
 import { computeMonthlyWealthSeries, computeWealthSummary } from '../engine/wealth';
+import { WorkspacePrimaryAction } from '../components/WorkspacePrimaryAction';
+import { ChartDataDetails } from '../components/ChartDataDetails';
 import { PrivacyChartPlaceholder } from '../components/PrivacyChartPlaceholder';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
@@ -153,18 +155,18 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <h1 className="text-erra-heading leading-[var(--erra-typography-heading-line)] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.nav.overview}
           </h1>
+          {!firstEmpty && (accounts.length === 0 && onOpenAddAccount
+            ? <WorkspacePrimaryAction placement="mobile" label={t.overview.addFirstAccount} onClick={onOpenAddAccount} />
+            : onOpenBulkUpdate && <WorkspacePrimaryAction placement="mobile" label={t.shell.updateBalances} kind="update" onClick={onOpenBulkUpdate} />)}
         </div>
 
         {firstEmpty && (
           <section aria-labelledby="first-file-title" className="flex flex-col items-stretch gap-3 rounded-2xl sm:flex-row sm:items-center sm:justify-between border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
             <div className="min-w-0 flex-1">
               <h2 id="first-file-title" className="text-[16px] font-semibold text-ink-primary">{t.overview.firstFileTitle}</h2>
-              <p className="mt-1 text-[13px] text-ink-muted">{t.overview.firstFileHelp}</p>
+              <p className="mt-1 text-[14px] text-ink-muted">{t.overview.firstFileHelp}</p>
             </div>
-            <button type="button" onClick={onOpenAddAccount} className="inline-flex min-h-erra-control-touch w-full cursor-pointer items-center justify-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary hover:bg-subtle sm:w-auto sm:shrink-0 min-[960px]:min-h-erra-control-desktop">
-              <Plus className="size-erra-icon shrink-0" aria-hidden="true" />
-              {t.overview.addFirstAccount}
-            </button>
+            {onOpenAddAccount && <WorkspacePrimaryAction label={t.overview.addFirstAccount} onClick={onOpenAddAccount} className="w-full sm:w-auto sm:shrink-0" />}
           </section>
         )}
 
@@ -188,13 +190,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <span className="text-[11px] font-medium text-ink-muted tabular-nums">—</span>
               )}
             </div>
-            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
+            <p className="mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
               <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
+            <p className="mt-2 text-[14px] text-ink-muted tabular-nums">
               {recency.latest ? t.comfort.latestBalance(formatShortDate(recency.latest, lang)) : t.comfort.noBalances}
             </p>
-            <p className="mt-1 text-[12px] text-ink-muted tabular-nums">{t.comfort.reviewCoverage(recency.recordedThisMonth, recency.total)}</p>
+            <p className="mt-1 text-[14px] text-ink-muted tabular-nums">{t.comfort.reviewCoverage(recency.recordedThisMonth, recency.total)}</p>
           </div>
 
           <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
@@ -202,7 +204,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.monthlyGrowth}</h2>
             </div>
             <p
-              className={`mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
+              className={`mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
                 summary.momDelta === null
                   ? 'text-ink-primary'
                   : deltaPositive
@@ -216,10 +218,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   : formatSignedCurrency(summary.momDelta, currency, lang)}
               </PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted">
-              {summary.momDelta === null ? t.overview.noPriorMonth : t.overview.vsPriorMonth}
+            <p className="mt-2 text-[14px] text-ink-muted">
+              {summary.momDelta === null ? t.overview.noPriorMonth : t.comfort.growthComparison}
             </p>
-            <p className="mt-1 text-[12px] text-ink-muted">{t.comfort.growthMeaning}</p>
           </div>
 
           <div className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:min-h-erra-kpi min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
@@ -233,19 +234,19 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 {t.overview.itemCount(debtTotals.activeCount)}
               </span>
             </div>
-            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
+            <p className="mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-ink-primary tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
               <PrivacyValue>
                 {formatCurrency(debtTotals.remainingSelfDebt, currency, lang)}
               </PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted">
+            <p className="mt-2 text-[14px] text-ink-muted">
               {t.overview.monthlyBurn} ·{' '}
               <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
                 {formatCompactCurrency(debtTotals.monthlyBurn, currency, lang)}
                 {t.common.perMonth}
               </PrivacyValue>
             </p>
-            <p className="mt-1 text-[12px] text-ink-muted">{t.comfort.debtMeaning}</p>
+            <p className="mt-1 text-[14px] text-ink-muted">{t.comfort.debtMeaning}</p>
           </div>
         </section>
       </div>
@@ -257,7 +258,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.overview.totalWealth}
             </h2>
-            <p className="mt-0.5 text-[12px] text-ink-muted">
+            <p className="mt-0.5 text-[14px] text-ink-muted">
               {t.comfort.wealthMeaning}
             </p>
           </div>
@@ -275,28 +276,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <p className="text-[14px] font-medium text-ink-primary">
               {t.overview.noSnapshotsTitle}
             </p>
-            <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
+            <p className="mt-1 max-w-[360px] text-[14px] text-ink-muted">
               {t.overview.noSnapshotsDesc}
             </p>
-            {accounts.length === 0 && onOpenAddAccount && !firstEmpty ? (
-              <button
-                type="button"
-                onClick={onOpenAddAccount}
-                className="mt-4 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t.overview.addFirstAccount}
-              </button>
-            ) : accounts.length > 0 && onOpenBulkUpdate ? (
-              <button
-                type="button"
-                onClick={onOpenBulkUpdate}
-                className="mt-4 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t.shell.updateBalances}
-              </button>
-            ) : null}
           </div>
         ) : (
           <div className="mt-5 h-[240px] w-full md:h-[280px]">
@@ -352,6 +334,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </ResponsiveContainer>
           </div>
         )}
+        {!privacyBlur && snapshots.length > 0 && <ChartDataDetails title={t.overview.totalWealth}
+          columns={[t.overview.totalWealth]}
+          rows={wealthSeries.map((point) => ({ key: point.month, label: formatYearMonthLong(point.month, lang), values: [formatCurrency(point.total, currency, lang)] }))} />}
       </section>
 
       {/* Bottom 2-Column Preview Grid */}
@@ -374,17 +359,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
           {accounts.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
-              <p className="text-[13px] text-ink-muted">{t.overview.noAccountsYet}</p>
-              {onOpenAddAccount && !firstEmpty && (
-                <button
-                  type="button"
-                  onClick={onOpenAddAccount}
-                  className="mt-3 inline-flex min-h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-full border border-control-border bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t.overview.addFirstAccount}
-                </button>
-              )}
+              <p className="text-[14px] text-ink-muted">{t.overview.noAccountsYet}</p>
+
             </div>
           ) : (
             <div className="flex flex-col divide-y divide-border-hairline">
@@ -393,7 +369,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 const meta = getTierMeta(tier, lang);
                 return (
                   <div key={tier} className="py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2">
                       <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink-primary">
                         <span
                           className="h-2.5 w-2.5 rounded-full"
@@ -402,13 +378,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         />
                         {meta.label}
                       </span>
-                      <span className="text-[13px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      <span className="min-w-0 break-words text-right text-[13px] font-semibold text-ink-primary tabular-nums [overflow-wrap:anywhere]">
                         <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                       </span>
                     </div>
 
                     {tierSummary.topAccounts.length === 0 ? (
-                      <p className="mt-2 pl-4.5 text-[12px] text-ink-muted">
+                      <p className="mt-2 pl-4.5 text-[14px] text-ink-muted">
                         {t.overview.noAccountsInTier}
                       </p>
                     ) : (
@@ -416,12 +392,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         {tierSummary.topAccounts.map((view) => (
                           <li
                             key={view.account.id}
-                            className="flex items-center justify-between gap-3 text-[13px]"
+                            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-3 text-[13px]"
                           >
-                            <span className="min-w-0 truncate text-ink-muted">
+                            <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">
                               {view.account.name}
                             </span>
-                            <span className="shrink-0 font-medium whitespace-nowrap text-ink-primary tabular-nums">
+                            <span className="min-w-0 text-right font-medium text-ink-primary tabular-nums [overflow-wrap:anywhere]">
                               <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
                             </span>
                           </li>
@@ -430,7 +406,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     )}
 
                     {tierSummary.hiddenCount > 0 && (
-                      <p className="mt-1.5 pl-4.5 text-[12px] font-medium text-ink-muted tabular-nums">
+                      <p className="mt-1.5 pl-4.5 text-[14px] font-medium text-ink-muted tabular-nums">
                         {t.overview.moreAccounts(tierSummary.hiddenCount)}
                       </p>
                     )}
@@ -448,7 +424,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
                 {t.overview.selfDebtCardTitle}
               </h2>
-              <p className="mt-0.5 text-[12px] text-ink-muted">
+              <p className="mt-0.5 text-[14px] text-ink-muted">
                 {t.overview.selfDebtCardSubtitle}
               </p>
             </div>
@@ -464,7 +440,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
           {debtPreview.topItems.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
-              <p className="text-[13px] text-ink-muted">{t.overview.noActiveDebtYet}</p>
+              <p className="text-[14px] text-ink-muted">{t.overview.noActiveDebtYet}</p>
               {onOpenAddPurchase && (
                 <button
                   type="button"
@@ -482,11 +458,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 const clampedPct = Math.max(0, Math.min(100, view.paidOffPercent));
                 return (
                   <li key={view.item.id} className="py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-[14px] font-medium text-ink-primary">
+                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-baseline gap-3">
+                      <span className="min-w-0 [overflow-wrap:anywhere] text-[14px] font-medium text-ink-primary">
                         {view.item.name}
                       </span>
-                      <span className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      <span className="min-w-0 text-right text-[13px] font-semibold text-ink-primary tabular-nums [overflow-wrap:anywhere]">
                         <PrivacyValue>{formatCurrency(view.monthlyBurn, currency, lang)}</PrivacyValue>
                         <span className="font-normal text-ink-muted">{t.common.perMonth}</span>
                       </span>
@@ -512,7 +488,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           )}
 
           {debtPreview.hiddenCount > 0 && (
-            <p className="mt-3 border-t border-border-hairline pt-3 text-[12px] font-medium text-ink-muted tabular-nums">
+            <p className="mt-3 border-t border-border-hairline pt-3 text-[14px] font-medium text-ink-muted tabular-nums">
               {t.overview.moreItems(debtPreview.hiddenCount)}
             </p>
           )}

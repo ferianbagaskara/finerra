@@ -26,6 +26,8 @@ import {
   type SelfDebtHistoryPoint,
 } from '../engine/types';
 import { computeMomPercent, computeMonthlyWealthSeries } from '../engine/wealth';
+import { WorkspacePrimaryAction } from '../components/WorkspacePrimaryAction';
+import { ChartDataDetails } from '../components/ChartDataDetails';
 import { PrivacyChartPlaceholder } from '../components/PrivacyChartPlaceholder';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
@@ -172,7 +174,7 @@ const ActiveCountTooltip: React.FC<BurnTooltipProps> = ({ active, payload, lang,
   );
 };
 
-export const InsightsPage: React.FC = () => {
+export const InsightsPage: React.FC<{ onOpenBulkUpdate?: () => void; onOpenAddAccount?: () => void }> = ({ onOpenBulkUpdate, onOpenAddAccount }) => {
   const { lang, t } = useI18n();
   const accounts = useFinerraView((s) => s.data.accounts);
   const snapshots = useFinerraView((s) => s.data.snapshots);
@@ -241,7 +243,10 @@ export const InsightsPage: React.FC = () => {
           <h1 className="text-erra-heading leading-[var(--erra-typography-heading-line)] font-semibold tracking-[-0.02em] text-ink-primary">
             {t.insights.title}
           </h1>
-          <p className="text-[12px] text-ink-muted">{t.insights.subtitle}</p>
+          <p className="text-[14px] text-ink-muted">{t.insights.subtitle}</p>
+          {accounts.length === 0
+            ? onOpenAddAccount && <WorkspacePrimaryAction placement="mobile" label={t.overview.addFirstAccount} onClick={onOpenAddAccount} />
+            : onOpenBulkUpdate && <WorkspacePrimaryAction placement="mobile" label={t.shell.updateBalances} kind="update" onClick={onOpenBulkUpdate} />}
         </div>
 
         {/* 3 KPI Cards */}
@@ -264,7 +269,7 @@ export const InsightsPage: React.FC = () => {
               ) : null}
             </div>
             <p
-              className={`mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
+              className={`mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
                 periodStats.periodGrowth === null
                   ? 'text-ink-primary'
                   : periodStats.periodGrowth >= 0
@@ -278,7 +283,7 @@ export const InsightsPage: React.FC = () => {
                   : formatSignedCurrency(periodStats.periodGrowth, currency, lang)}
               </PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted">
+            <p className="mt-2 text-[14px] text-ink-muted">
               {wealthSeries.length >= 2
                 ? `${formatYearMonthShort(wealthSeries[0]!.month, lang)} – ${formatYearMonthShort(wealthSeries[wealthSeries.length - 1]!.month, lang)}`
                 : t.insights.needTwoMonths}
@@ -292,7 +297,7 @@ export const InsightsPage: React.FC = () => {
               </h2>
             </div>
             <p
-              className={`mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
+              className={`mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi ${
                 periodStats.avgMonthlyGrowth === null
                   ? 'text-ink-primary'
                   : periodStats.avgMonthlyGrowth >= 0
@@ -306,7 +311,7 @@ export const InsightsPage: React.FC = () => {
                   : formatSignedCurrency(periodStats.avgMonthlyGrowth, currency, lang)}
               </PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted">
+            <p className="mt-2 text-[14px] text-ink-muted">
               {t.insights.acrossWindow(insightsRange)}
             </p>
           </div>
@@ -317,10 +322,10 @@ export const InsightsPage: React.FC = () => {
                 {t.insights.currentMonthlyBurn}
               </h2>
             </div>
-            <p className="mt-2.5 text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
+            <p className="mt-2.5 min-w-0 [overflow-wrap:anywhere] text-erra-kpi-mobile leading-[1.2] font-bold tracking-[-0.02em] text-debt-walnut tabular-nums md:text-[20px] min-[960px]:text-[24px] xl:text-erra-kpi">
               <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
             </p>
-            <p className="mt-2 text-[12px] text-ink-muted tabular-nums">
+            <p className="mt-2 text-[14px] text-ink-muted tabular-nums">
               {t.insights.thirtyDayActiveCount(debtTotals.activeCount)}
             </p>
           </div>
@@ -344,7 +349,7 @@ export const InsightsPage: React.FC = () => {
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
                 {t.insights.wealthJourney}
               </h2>
-              <p className="mt-0.5 text-[12px] text-ink-muted">
+              <p className="mt-0.5 text-[14px] text-ink-muted">
                 {t.insights.wealthJourneySubtitle}
               </p>
             </div>
@@ -378,7 +383,7 @@ export const InsightsPage: React.FC = () => {
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noWealthHistoryTitle}
               </p>
-              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+              <p className="mt-1 max-w-[280px] text-[14px] text-ink-muted">
                 {t.insights.noWealthHistoryDesc}
               </p>
             </div>
@@ -488,6 +493,9 @@ export const InsightsPage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           )}
+          {!privacyBlur && snapshots.length > 0 && <ChartDataDetails title={t.insights.wealthJourney}
+            columns={[t.insights.total, ...LIQUIDITY_TIERS.map((tier) => getTierMeta(tier, lang).label)]}
+            rows={wealthSeries.map((point) => ({ key: point.month, label: formatYearMonthLong(point.month, lang), values: [formatCurrency(point.total, currency, lang), ...LIQUIDITY_TIERS.map((tier) => formatCurrency(point[tier], currency, lang))] }))} />}
         </section>
 
         <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
@@ -495,7 +503,7 @@ export const InsightsPage: React.FC = () => {
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyWealthGrowth}
             </h2>
-            <p className="mt-0.5 text-[12px] text-ink-muted">
+            <p className="mt-0.5 text-[14px] text-ink-muted">
               {t.insights.monthlyWealthGrowthSubtitle}
             </p>
           </div>
@@ -507,7 +515,7 @@ export const InsightsPage: React.FC = () => {
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.notEnoughDataTitle}
               </p>
-              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+              <p className="mt-1 max-w-[280px] text-[14px] text-ink-muted">
                 {t.insights.notEnoughDataDesc}
               </p>
             </div>
@@ -551,6 +559,9 @@ export const InsightsPage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           )}
+          {!privacyBlur && growthBars.length > 0 && <ChartDataDetails title={t.insights.monthlyWealthGrowth}
+            columns={[t.insights.monthlyWealthGrowth]}
+            rows={growthBars.map((point) => ({ key: point.month, label: formatYearMonthLong(point.month, lang), values: [formatSignedCurrency(point.delta, currency, lang)] }))} />}
         </section>
       </div>
 
@@ -561,7 +572,7 @@ export const InsightsPage: React.FC = () => {
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.monthlyBurnTrend}
             </h2>
-            <p className="mt-0.5 text-[12px] text-ink-muted">
+            <p className="mt-0.5 text-[14px] text-ink-muted">
               {t.insights.monthlyBurnTrendSubtitle}
             </p>
           </div>
@@ -573,7 +584,7 @@ export const InsightsPage: React.FC = () => {
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noDebtHistoryTitle}
               </p>
-              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+              <p className="mt-1 max-w-[280px] text-[14px] text-ink-muted">
                 {t.insights.noDebtHistoryDesc}
               </p>
             </div>
@@ -625,6 +636,9 @@ export const InsightsPage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           )}
+          {!privacyBlur && selfDebtItems.length > 0 && <ChartDataDetails title={t.insights.monthlyBurnTrend}
+            columns={[t.selfDebt.monthlyBurn]}
+            rows={debtHistory.map((point) => ({ key: point.month, label: formatYearMonthLong(point.month, lang), values: [formatCurrency(point.monthlyBurn, currency, lang)] }))} />}
         </section>
 
         <section className="rounded-2xl border border-border-hairline bg-surface p-erra-card-mobile min-[960px]:rounded-3xl min-[960px]:p-erra-card-desktop">
@@ -632,7 +646,7 @@ export const InsightsPage: React.FC = () => {
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
               {t.insights.activeSelfDebtItems}
             </h2>
-            <p className="mt-0.5 text-[12px] text-ink-muted">
+            <p className="mt-0.5 text-[14px] text-ink-muted">
               {t.insights.activeSelfDebtItemsSubtitle}
             </p>
           </div>
@@ -644,7 +658,7 @@ export const InsightsPage: React.FC = () => {
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noActiveItemsTitle}
               </p>
-              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+              <p className="mt-1 max-w-[280px] text-[14px] text-ink-muted">
                 {t.insights.noActiveItemsDesc}
               </p>
             </div>
@@ -693,6 +707,9 @@ export const InsightsPage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           )}
+          {!privacyBlur && selfDebtItems.length > 0 && <ChartDataDetails title={t.insights.activeSelfDebtItems}
+            columns={[t.insights.activeSelfDebtItems]}
+            rows={debtHistory.map((point) => ({ key: point.month, label: formatYearMonthLong(point.month, lang), values: [t.insights.activeItemsTooltip(point.activeItemCount)] }))} />}
         </section>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useShortcutPreferences } from './store/useShortcutPreferences';
 import { ConnectionGate, WelcomeLoading } from './components/ConnectionGate';
 import { ReplaceDocumentDialog } from './components/ReplaceDocumentDialog';
 import { ToastContainer } from './components/ToastContainer';
@@ -224,11 +225,16 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
     planDialog !== null ||
     pendingReplacement !== null;
 
+  const singleKeyShortcuts = useShortcutPreferences((s) => s.singleKey);
   useKeyboardShortcuts({
-    enabled: isDocumentOpen && !anyOverlayOpen,
+    enabled: isDocumentOpen && !anyOverlayOpen && singleKeyShortcuts,
     activeTab,
     onSelectTab: setActiveTab,
-    onOpenBulkUpdate: openBulkUpdate,
+    onOpenBulkUpdate: () => {
+      // An empty account list has no balances to update.
+      if (useFinerraStore.getState().data.accounts.length > 0) openBulkUpdate();
+      else openAddAccount();
+    },
     onOpenAdd: handleOpenAddForTab,
     onTogglePrivacyBlur: togglePrivacyBlur,
     onSave: isDocumentOpen ? handleQuickSave : undefined,
@@ -257,6 +263,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
       >
         <AppShell
           onOpenBulkUpdate={openBulkUpdate}
+          onOpenAddAccount={() => openAddAccount()}
           onOpenAddPurchase={openAddPurchase}
           onOpenAddPlan={openAddPlan}
           dataExportsOpen={dataExportsOpen}
@@ -273,6 +280,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
             {activeTab === 'wealth' && (
               <WealthPage
                 onOpenAddAccount={openAddAccount}
+                onOpenBulkUpdate={openBulkUpdate}
                 onEditAccount={openEditAccount}
               />
             )}
@@ -298,7 +306,7 @@ function LiveApp({ onTryDemo }: { onTryDemo: () => boolean }) {
               />
             )}
             {activeTab === 'self_plan' && <SelfPlanPage onAddPlan={openAddPlan} onEditPlan={openEditPlan} onPurchasePlan={openPurchasePlan} />}
-            {activeTab === 'insights' && <InsightsPage />}
+            {activeTab === 'insights' && <InsightsPage onOpenBulkUpdate={openBulkUpdate} onOpenAddAccount={() => openAddAccount()} />}
           </Suspense>
 
           <Suspense fallback={null}>

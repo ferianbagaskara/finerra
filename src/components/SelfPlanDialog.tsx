@@ -21,7 +21,7 @@ interface Props {
 
 const inputClass = 'min-h-erra-control-touch min-w-0 w-full rounded-xl border border-control-border bg-elevated px-3.5 py-2 text-[16px] text-ink-primary outline-none min-[60rem]:min-h-erra-control-desktop min-[60rem]:text-[14px]';
 const labelClass = 'mb-1.5 block text-[12px] font-medium text-ink-primary';
-const errorClass = 'mt-1 text-[12px] text-delta-down';
+const errorClass = 'mt-1 text-[14px] text-delta-down';
 
 export function SelfPlanDialog({ item, mode, onOpenChange }: Props) {
   const focusReturn = useDialogFocusReturn();
@@ -155,7 +155,7 @@ export function SelfPlanDialog({ item, mode, onOpenChange }: Props) {
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div className="min-w-0">
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">{purchasing ? p.markPurchased : item ? p.editPlan : p.addPlan}</Dialog.Title>
-              <Dialog.Description className="mt-1 text-[12px] text-ink-muted">{purchasing ? p.purchaseDescription : p.formDescription}</Dialog.Description>
+              <Dialog.Description className="mt-1 text-[14px] text-ink-muted">{purchasing ? p.purchaseDescription : p.formDescription}</Dialog.Description>
             </div>
             <Dialog.Close disabled={busy} aria-label={p.closeAria} className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted hover:bg-subtle hover:text-ink-primary disabled:opacity-50 min-[60rem]:h-10 min-[60rem]:w-10"><X className="h-4 w-4" aria-hidden="true" /></Dialog.Close>
           </div>
@@ -208,13 +208,13 @@ export function SelfPlanDialog({ item, mode, onOpenChange }: Props) {
                 </div>
               </fieldset>
               {preview && <div className="mt-4 rounded-xl border border-border-hairline bg-subtle p-3">
-                <p className="text-[12px] text-ink-muted">{p.estimatedMonthlyCost}</p>
+                <p className="text-[14px] text-ink-muted">{p.estimatedMonthlyCost}</p>
                 <p className="mt-1 text-[18px] font-semibold tabular-nums [overflow-wrap:anywhere]"><PrivacyValue>{formatCurrency(preview.estimatedMonthlyCost, currency, lang)}</PrivacyValue></p>
-                <p className="mt-1 text-[12px] text-ink-muted">{t.common.thirtyDayEquivalent}{purchasing ? ` · ${t.selfDebtModal.refreshDateLabel}: ${formatShortDate(addMonths(date, months), lang)}` : ''}</p>
+                <p className="mt-1 text-[14px] text-ink-muted">{t.common.thirtyDayEquivalent}{purchasing ? ` · ${t.selfDebtModal.refreshDateLabel}: ${formatShortDate(addMonths(date, months), lang)}` : ''}</p>
               </div>}
-              {purchasing && <p className="mt-4 text-[13px] text-ink-muted">{p.purchaseExplanation}</p>}
-              {!item && baseline?.schemaVersion === 1 && <p className="mt-4 rounded-xl border border-border-hairline p-3 text-[12px] text-ink-muted">{reservedField ? p.reservedField : p.upgradeHint}</p>}
-              {formError && <p role="alert" className="mt-3 text-[13px] text-delta-down">{formError}</p>}
+              {purchasing && <p className="mt-4 text-[14px] text-ink-muted">{p.purchaseExplanation}</p>}
+              {!item && baseline?.schemaVersion === 1 && <p className="mt-4 rounded-xl border border-border-hairline p-3 text-[14px] text-ink-muted">{reservedField ? p.reservedField : p.upgradeHint}</p>}
+              {formError && <p role="alert" className="mt-3 text-[14px] text-delta-down">{formError}</p>}
               {!purchasing && item && <div className="mt-4"><ConfirmDeleteButton label={p.deletePlan} warning={p.deleteWarning} disabled={busy} onConfirm={handleDelete} /></div>}
             </form>
           </div>

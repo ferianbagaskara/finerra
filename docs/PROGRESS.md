@@ -1,7 +1,6 @@
 # Finerra — Build Progress
-
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 28 — Self-Plan and four-slot navigation
+**Current Phase:** Phase 30 — Discoverable everyday tasks
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-30
@@ -73,6 +72,7 @@
 - [x] **Phase 26: Maturity candidate** — Actual six RED persisted-data defects fixed; strict financial drafts and exact no-op/metadata-only saves, guarded queued actions and recovery, compatibility/visual checks, organized scripts, concise user-first README and v1.0/origin-migration checklist. No schema/version/dependency or remote changes. See RELEASE and RELIABILITY.
 - [x] **Phase 27: Accessible first use** — Native labelled disclosures and skip, stable truthful file feedback, localized financial errors and focus-safe history confirmation, genuine empty Overview guidance, rem/short-screen reflow. Additive offline accessibility gate and optional external axe audit. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - [x] **Phase 28: Self-Plan** — standalone plans, format-v2 explicit first edit, atomic conversion, retained original plan provenance, read-only sample, More navigation, localized forms and production regression gate. Actual math and file-only invariants unchanged.
+- [x] **Phase 29: Readable finance views** — Native chart-value disclosures for exact plotted display values, privacy-safe unmounting, 14px task-critical/error help, full-value KPI wrapping, clear EN/ID recovery and useful-life terms, read-only demo copy. Production regression coverage added; no storage/math/schema/dependency changes. - [x] **Phase 30: Task-first refinement** — Labelled compact-page actions, contextual empty plans/accounts, direct Wealth account access, accurate file handoff guidance, local single-key shortcut preference and high-contrast state cues. Same layout tokens and file-only invariants. See ACCESSIBILITY.
 ## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files. Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.
 - Actual previous-build tree `090137128c7ea57c1edbbf03a342341661fe8cc6` -> current same-origin build: old browser edit retained, exact raw recovery download, verified new file, original/previous raw records retained.

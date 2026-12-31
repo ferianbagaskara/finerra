@@ -64,6 +64,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const statusLabel = fileSaveStatusLabel(t, status);
 
   const statusSubtitle = (() => {
+    if (isSaving) return t.filePill.saving;
     if (diskWriteError)
       return isVolatile
         ? t.comfort.temporaryCopyHelp
@@ -121,7 +122,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="relative shrink-0">
+    <div ref={containerRef} data-workspace-disclosure className="relative shrink-0">
       <button
         ref={triggerRef}
         type="button"
@@ -129,7 +130,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         aria-controls={panelId}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[114px] max-[380px]:px-2 min-[60rem]:h-erra-control-desktop min-[60rem]:px-3 min-[60rem]:text-[13px] min-[60rem]:whitespace-nowrap"
+        className="inline-flex h-erra-control-touch cursor-pointer items-center gap-1.5 rounded-erra-pill border border-control-border bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:bg-subtle max-[380px]:max-w-[160px] max-[380px]:px-2 min-[60rem]:h-erra-control-desktop min-[60rem]:px-3 min-[60rem]:text-[13px] min-[60rem]:whitespace-nowrap"
       >
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
@@ -151,16 +152,18 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
         >
           {open && <>
           <div className="border-b border-border-hairline px-3 py-2">
-            <p className="truncate text-[13px] font-semibold text-ink-primary">
+            <p className="text-[14px] font-semibold text-ink-primary [overflow-wrap:anywhere]">
               {fileName}
             </p>
-            <p className="mt-1 flex items-center gap-2 text-[12px] text-ink-muted">
+            <p className="mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
                 aria-hidden="true"
               />
               <span className="min-w-0 leading-snug">{statusSubtitle}</span>
             </p>
+            {isConnected && !isDirty && !hasUnpersistedEdits && !isSaving && !hasError &&
+              <p className="mt-2 text-[14px] leading-snug text-ink-muted">{t.filePill.transferHint}</p>}
           </div>
 
           <div className="mt-1 flex flex-col gap-0.5">
@@ -174,7 +177,7 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
                   className="h-4 w-4 shrink-0 text-ink-muted"
                   aria-hidden="true"
                 />
-                <span className="truncate">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {t.dataExports.reconnectFile(fileName)}
                 </span>
               </button>

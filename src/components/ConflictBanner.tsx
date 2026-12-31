@@ -50,12 +50,12 @@ export const ConflictBanner: React.FC = () => {
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-ink-primary">
+            <p className="text-[14px] font-semibold text-ink-primary">
               {conflict.reason === 'stale_tab'
                 ? t.banners.staleTabTitle(fileName)
                 : t.banners.conflictTitle(fileName)}
             </p>
-            <p className="mt-0.5 text-[12px] text-ink-muted tabular-nums">
+            <p className="mt-0.5 text-[14px] text-ink-muted tabular-nums">
               {conflict.reason === 'stale_tab'
                 ? t.banners.staleTabDetail(
                     conflict.expectedMeta.revision,

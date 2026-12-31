@@ -50,10 +50,10 @@ export const DiskWriteErrorBanner: React.FC = () => {
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-ink-primary">
+            <p className="text-[14px] font-semibold text-ink-primary">
               {t.banners.diskWriteErrorTitle(fileName)}
             </p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">
+            <p className="mt-0.5 text-[14px] leading-relaxed text-ink-muted">
               {diskWriteError} {t.banners.diskWriteErrorFallbackNote}
             </p>
           </div>

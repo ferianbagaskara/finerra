@@ -69,7 +69,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                 <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                   {t.replaceDialog.title}
                 </Dialog.Title>
-                <Dialog.Description className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                <Dialog.Description className="mt-1 text-[14px] leading-relaxed text-ink-muted">
                   {t.replaceDialog.description}
                 </Dialog.Description>
               </div>
@@ -94,7 +94,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
             )}
 
             <div className="rounded-xl border border-border-hairline bg-subtle/60 p-3.5">
-              <p className="text-[12px] font-medium text-ink-muted">
+              <p className="text-[14px] font-medium text-ink-muted">
                 {t.replaceDialog.currentHeading}
               </p>
               <p className="mt-1 truncate text-[14px] font-semibold text-ink-primary">
@@ -103,7 +103,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
             </div>
 
             <div className="rounded-xl border border-border-hairline bg-elevated p-3.5">
-              <p className="text-[12px] font-medium text-ink-muted">
+              <p className="text-[14px] font-medium text-ink-muted">
                 {t.replaceDialog.candidateHeading}
               </p>
               <div className="mt-1.5 flex items-center gap-2.5">
@@ -114,7 +114,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                   <p className="truncate text-[14px] font-semibold text-ink-primary">
                     {pending.fileName}
                   </p>
-                  <p className="text-[12px] text-ink-muted tabular-nums lining-nums">
+                  <p className="text-[14px] text-ink-muted tabular-nums lining-nums">
                     {t.replaceDialog.currencyLabel(pending.currency)} ·{' '}
                     {t.replaceDialog.statsLine(
                       pending.accountCount,
@@ -143,7 +143,7 @@ export const ReplaceDocumentDialog: React.FC = () => {
                 <span>{t.replaceDialog.downloadBackupFirst}</span>
               </button>
               {backupDownloaded && (
-                <p className="text-center text-[12px] text-delta-up">
+                <p className="text-center text-[14px] text-delta-up">
                   {t.replaceDialog.backupDownloadedNote}
                 </p>
               )}

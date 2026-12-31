@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDialogFocusReturn } from './useDialogFocusReturn';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { isValidISODate, todayISODate } from '../engine/dates';
 import { MAX_SNAPSHOT_NOTE_LENGTH } from '../engine/schema';
@@ -60,6 +60,81 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const saveButtonRef = useRef<HTMLButtonElement | null>(null);
   const prevLangRef = useRef(lang);
+
+  // A short visual viewport needs room to edit, not a variable-height
+  // sticky projection grid. The review disclosure moves within the same
+  // scroll body, keeping the footer and all editor controls unobstructed.
+  const [shortViewport, setShortViewport] = useState(() =>
+    window.matchMedia('(max-height: 560px)').matches,
+  );
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const reviewRef = useRef<HTMLElement | null>(null);
+  const reviewButtonRef = useRef<HTMLButtonElement | null>(null);
+  const priorEditScroll = useRef<number | null>(null);
+  const lastEditFocus = useRef<HTMLElement | null>(null);
+  const restoreOnWide = useRef(false);
+  const reviewId = useId();
+  useEffect(() => {
+    const media = window.matchMedia('(max-height: 560px)');
+    const update = () => {
+      if (!media.matches) {
+        const active = document.activeElement;
+        restoreOnWide.current = active === reviewButtonRef.current || Boolean(reviewRef.current?.contains(active));
+        setReviewOpen(false);
+      }
+      setShortViewport(media.matches);
+    };
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useLayoutEffect(() => {
+    if (shortViewport && reviewOpen) {
+      reviewRef.current?.focus({ preventScroll: true });
+      reviewRef.current?.scrollIntoView({ block: 'nearest' });
+    } else {
+      const priorScroll = priorEditScroll.current;
+      if (priorScroll !== null) {
+        if (bodyRef.current) bodyRef.current.scrollTop = priorScroll;
+        priorEditScroll.current = null;
+        if (shortViewport) reviewButtonRef.current?.focus({ preventScroll: true });
+      }
+      if (!shortViewport && restoreOnWide.current) {
+        restoreOnWide.current = false;
+        // The focused review region/button disappeared at this breakpoint.
+        // Restore a relevant edited field, not the first (possibly far above
+        // the restored scroll position) account. Do not steal newer focus.
+        const active = document.activeElement;
+        if (active && active !== document.body && active.isConnected &&
+          !active.matches('[role="dialog"], [data-radix-focus-guard]')) return;
+        const body = bodyRef.current;
+        if (!body) return;
+        const usable = (el: HTMLElement | null): el is HTMLElement =>
+          Boolean(el?.isConnected && !el.matches(':disabled') && el.getClientRects().length);
+        const visible = (el: HTMLElement) => {
+          const rect = el.getBoundingClientRect(), bounds = body.getBoundingClientRect();
+          return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+        };
+        const previous = lastEditFocus.current;
+        const target = usable(previous) ? previous :
+          inputRefs.current.find(el => usable(el) && visible(el)) ?? inputRefs.current.find(usable);
+        if (target) {
+          target.focus({ preventScroll: true });
+          if (!visible(target)) target.scrollIntoView({ block: 'nearest' });
+        }
+      }
+    }
+  }, [shortViewport, reviewOpen]);
+
+  const toggleReview = () => {
+    if (reviewOpen) setReviewOpen(false);
+    else {
+      priorEditScroll.current = bodyRef.current?.scrollTop ?? 0;
+      setReviewOpen(true);
+    }
+  };
+
 
   const today = todayISODate();
 
@@ -212,6 +287,36 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       : projectedDelta < 0
         ? 'text-delta-down'
         : 'text-ink-muted';
+  const changeCount = t.bulkDrawer.changedCount(balanceChangedIds.length, noteOnlyIds.length);
+  const validationMessage = invalidBalanceIds.length > 0
+    ? t.bulkDrawer.invalidBalance
+    : noteNeedsBalanceIds.length > 0
+      ? t.bulkDrawer.noteNeedsBalance
+      : '';
+  const projectionGrid = (
+    <div className="grid grid-cols-2 items-baseline gap-3">
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium text-ink-muted">
+          {t.bulkDrawer.projectedTotal}
+        </p>
+        <p className="mt-0.5 text-[18px] sm:text-[20px] font-bold tracking-[-0.02em] [overflow-wrap:anywhere] text-ink-primary tabular-nums">
+          {formatCurrency(projectedTotal, currency, lang)}
+        </p>
+      </div>
+      <div className="min-w-0 text-right">
+        <p className="text-[11px] font-medium text-ink-muted">
+          {t.bulkDrawer.change}
+        </p>
+        <p
+          className={`mt-0.5 text-[13px] sm:text-[14px] font-semibold [overflow-wrap:anywhere] tabular-nums ${deltaColor}`}
+        >
+          {balanceChangedIds.length === 0
+            ? t.bulkDrawer.noChanges
+            : formatSignedCurrency(projectedDelta, currency, lang)}
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
@@ -221,29 +326,30 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           {...dialogFocus}
           onKeyDown={handleDrawerKeyDown}
           aria-busy={isSaving}
+          data-bulk-compact={shortViewport ? "true" : undefined}
           className="erra-bulk-dialog fixed left-1/2 z-50 my-auto flex h-fit w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl"
         >
           {/* Header */}
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-hairline px-4 py-2 min-[960px]:px-5 min-[960px]:py-4">
+          <div className="bulk-header flex shrink-0 items-start justify-between gap-3 border-b border-border-hairline px-4 py-2 min-[960px]:px-5 min-[960px]:py-4">
             <div className="min-w-0">
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                 {t.bulkDrawer.title}
               </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
-                {t.bulkDrawer.description}
+              <Dialog.Description className="mt-0.5 text-[14px] text-ink-muted">
+                {shortViewport ? t.bulkDrawer.shortDescription : t.bulkDrawer.description}
               </Dialog.Description>
             </div>
             <Dialog.Close
               aria-label={t.bulkDrawer.closeAria}
               disabled={isSaving}
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
+              className="bulk-close inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary min-[960px]:h-10 min-[960px]:w-10"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
           </div>
 
           {/* Snapshot Date Row */}
-          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border-hairline bg-canvas/50 px-4 py-2 min-[960px]:px-5 min-[960px]:py-3">
+          <div className="bulk-date-row grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border-hairline bg-canvas/50 px-4 py-2 min-[960px]:px-5 min-[960px]:py-3">
             <label
               htmlFor="bulk-snapshot-date"
               className="text-[12px] font-medium text-ink-muted"
@@ -264,13 +370,15 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           </div>
 
           {/* Reminders and all account fields scroll inside the centered dialog. */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 min-[960px]:px-5 min-[960px]:py-4">
+          <div ref={bodyRef} onFocusCapture={(event) => {
+            if (event.target instanceof HTMLElement && !reviewRef.current?.contains(event.target)) lastEditFocus.current = event.target;
+          }} className="bulk-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3 min-[960px]:px-5 min-[960px]:py-4">
             {pendingDate !== null && (
               <div
                 role="alert"
                 className="mb-3 rounded-xl border border-border-hairline p-3"
               >
-                <p className="text-[13px]">{t.comfort.confirmDateChange}</p>
+                <p className="text-[14px]">{t.comfort.confirmDateChange}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -293,7 +401,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               </div>
             )}
             {stale && (
-              <p role="alert" className="mb-3 text-[13px] text-delta-down">
+              <p role="alert" className="mb-3 text-[14px] text-delta-down">
                 {t.comfort.staleDrawer}
               </p>
             )}
@@ -313,12 +421,12 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="bulk-groups flex flex-col gap-5">
                 {orderedGroups.map((group) => {
                   if (group.views.length === 0) return null;
                   return (
                     <section key={group.tier} aria-label={group.meta.label}>
-                      <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="bulk-tier-heading mb-2 flex items-center justify-between gap-2">
                         <h3 className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink-primary">
                           <span
                             className="h-2.5 w-2.5 rounded-full"
@@ -327,7 +435,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                           />
                           {group.meta.label}
                         </h3>
-                        <span className="text-[12px] font-medium whitespace-nowrap text-ink-muted tabular-nums">
+                        <span className="min-w-0 text-right text-[12px] font-medium text-ink-muted tabular-nums [overflow-wrap:anywhere]">
                           {formatCurrency(
                             projected.byTier[group.tier].total,
                             currency,
@@ -355,38 +463,15 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                           return (
                             <div
                               key={view.account.id}
-                              className="flex flex-col gap-2 bg-surface px-3.5 py-3"
+                              className="bulk-account-row flex flex-col gap-2 bg-surface px-3.5 py-3"
                             >
-                              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="min-w-0">
-                                  <p className="block text-[13px] font-medium break-words">
-                                    {view.account.name}
-                                  </p>
-                                  {needsBalanceReview(
-                                    view.updatedAt,
-                                    today,
-                                  ) && (
-                                    <p className="text-[12px] font-medium text-ink-muted">
-                                      {t.comfort.needsReview}
-                                    </p>
-                                  )}
-                                  <p className="mt-0.5 text-[12px] text-ink-muted tabular-nums">
-                                    {t.bulkDrawer.prevMeta(
-                                      formatCurrency(
-                                        base?.balance ?? 0,
-                                        currency,
-                                        lang,
-                                      ),
-                                      formatShortDate(
-                                        base?.updatedAt ?? null,
-                                        lang,
-                                      ),
-                                    )}
-                                  </p>
-                                </div>
+                              <div className="bulk-account-fields grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_215px] sm:items-center sm:gap-y-0">
+                                <p className="row-start-1 min-w-0 text-[13px] font-medium [overflow-wrap:anywhere] sm:col-start-1">
+                                  {view.account.name}
+                                </p>
 
-                                <div className="flex flex-col items-end gap-1 sm:shrink-0">
-                                  <label htmlFor={`bulk-input-${view.account.id}`} className="flex min-h-erra-control-touch w-full cursor-text items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px] min-[960px]:min-h-erra-control-desktop">
+                                <div className={`bulk-amount-stack flex min-w-0 flex-col items-end gap-1 ${shortViewport ? 'row-start-2' : 'row-start-3'} sm:col-start-2 sm:row-start-1 sm:row-span-2`}>
+                                  <label htmlFor={`bulk-input-${view.account.id}`} className="bulk-amount flex min-h-erra-control-touch w-full cursor-text items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px] min-[960px]:min-h-erra-control-desktop">
                                     <span className="sr-only">{t.bulkDrawer.balanceAria(view.account.name, currency)}</span>
                                     <span aria-hidden="true" className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                                       {currencySymbol}
@@ -397,7 +482,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                       }}
                                       disabled={!ready || stale || isSaving || !editable}
                                       aria-invalid={invalidBalance}
-                                      aria-describedby={invalidBalance ? `bulk-error-${view.account.id}` : undefined}
+                                      aria-describedby={invalidBalance ? `bulk-error-${view.account.id}` : `bulk-context-${view.account.id}`}
                                       id={`bulk-input-${view.account.id}`}
                                       type="text"
                                       inputMode="decimal"
@@ -418,7 +503,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                       className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] font-medium text-ink-primary tabular-nums outline-none disabled:opacity-50"
                                     />
                                   </label>
-                                  {invalidBalance && <p id={`bulk-error-${view.account.id}`} className="text-left text-[12px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
+                                  {invalidBalance && <p id={`bulk-error-${view.account.id}`} className="text-left text-[14px] text-delta-down">{t.bulkDrawer.invalidBalance}</p>}
                                   {rowDelta !== 0 && (
                                     <span
                                       className={`text-[11px] font-medium whitespace-nowrap tabular-nums ${
@@ -434,6 +519,17 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                       )}
                                     </span>
                                   )}
+                                </div>
+                                <div id={`bulk-context-${view.account.id}`} className={`min-w-0 ${shortViewport ? 'row-start-3' : 'row-start-2'} sm:col-start-1 sm:row-start-2`}>
+                                  {needsBalanceReview(view.updatedAt, today) && (
+                                    <p className="text-[14px] font-medium text-ink-muted">{t.comfort.needsReview}</p>
+                                  )}
+                                  <p className="mt-0.5 text-[14px] text-ink-muted tabular-nums [overflow-wrap:anywhere]">
+                                    {t.bulkDrawer.prevMeta(
+                                      formatCurrency(base?.balance ?? 0, currency, lang),
+                                      formatShortDate(base?.updatedAt ?? null, lang),
+                                    )}
+                                  </p>
                                 </div>
                               </div>
 
@@ -455,10 +551,10 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                   }))
                                 }
                                 placeholder={t.bulkDrawer.notePlaceholder}
-                                className="w-full rounded-lg border border-border-hairline bg-canvas/50 px-2.5 py-1.5 text-[16px] min-[960px]:text-[12px] text-ink-primary disabled:opacity-50 placeholder:text-ink-muted/70 outline-none focus:border-ink-slate dark:bg-elevated/60"
+                                className="bulk-note w-full rounded-lg border border-border-hairline bg-canvas/50 px-2.5 py-1.5 text-[16px] min-[960px]:text-[12px] text-ink-primary disabled:opacity-50 placeholder:text-ink-muted/70 outline-none focus:border-ink-slate dark:bg-elevated/60"
                               />
-                              {noteNeedsBalance && <p id={`bulk-note-error-${view.account.id}`} className="text-[12px] text-delta-down">{t.bulkDrawer.noteNeedsBalance}</p>}
-                              {noteOnly && <p className="text-[12px] text-ink-muted">{t.bulkDrawer.noteOnly}</p>}
+                              {noteNeedsBalance && <p id={`bulk-note-error-${view.account.id}`} className="text-[14px] text-delta-down">{t.bulkDrawer.noteNeedsBalance}</p>}
+                              {noteOnly && <p className="text-[14px] text-ink-muted">{t.bulkDrawer.noteOnly}</p>}
                             </div>
                           );
                         })}
@@ -469,7 +565,8 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               </div>
             )}
             {orderedAccountIds.length > 0 && (
-              <div className="mt-3 space-y-1 text-[12px] text-ink-muted">
+              <div className="mt-3 space-y-1 text-[14px] text-ink-muted">
+                <p>{t.comfort.unchangedHint}</p>
                 <p>{t.comfort.dateChangeHint}</p>
                 <p>{t.comfort.reviewRule}</p>
               </div>
@@ -490,51 +587,39 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 </button>
               </div>
             )}
+            {shortViewport && (
+              <section id={reviewId} ref={reviewRef} tabIndex={-1} hidden={!reviewOpen}
+                aria-label={t.bulkDrawer.reviewTotals}
+                className="bulk-review-panel mt-4 rounded-xl border border-border-hairline p-3 scroll-mt-3">
+                <h3 className="mb-3 text-[14px] font-semibold text-ink-primary">{t.bulkDrawer.reviewTotals}</h3>
+                {projectionGrid}
+              </section>
+            )}
           </div>
 
           {/* Persistent review / Save footer */}
-          <div className="shrink-0 border-t border-border-hairline bg-surface px-4 py-2 min-[960px]:px-5 min-[960px]:py-3">
-            <p
-              className="mb-1 text-[12px] text-ink-muted tabular-nums"
-              aria-live="polite"
-            >
-              {t.bulkDrawer.changedCount(balanceChangedIds.length, noteOnlyIds.length)}
-            </p>
-            <p aria-live="polite" aria-atomic="true" className="mb-2 text-[12px] text-ink-muted">
-              {invalidBalanceIds.length > 0
-                ? t.bulkDrawer.invalidBalance
-                : noteNeedsBalanceIds.length > 0
-                  ? t.bulkDrawer.noteNeedsBalance
-                  : t.comfort.unchangedHint}
-            </p>
-            <div className="grid grid-cols-2 items-baseline gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-ink-muted">
-                  {t.bulkDrawer.projectedTotal}
-                </p>
-                <p className="mt-0.5 text-[18px] sm:text-[20px] font-bold tracking-[-0.02em] [overflow-wrap:anywhere] text-ink-primary tabular-nums">
-                  {formatCurrency(projectedTotal, currency, lang)}
-                </p>
+          <div className="bulk-footer shrink-0 border-t border-border-hairline bg-surface px-4 py-2 min-[960px]:px-5 min-[960px]:py-3">
+            {shortViewport ? (
+              <div className="bulk-review-row flex items-center gap-2">
+                <p className="min-w-0 flex-1 text-[14px] text-ink-muted tabular-nums [overflow-wrap:anywhere]" aria-live="polite">{changeCount}</p>
+                <button ref={reviewButtonRef} type="button" aria-controls={reviewId} aria-expanded={reviewOpen}
+                  onClick={toggleReview} className="bulk-review-button inline-flex min-h-erra-control-touch shrink-0 cursor-pointer items-center gap-1 rounded-full border border-control-border bg-surface px-3 text-[14px] font-medium hover:bg-subtle">
+                  {reviewOpen ? t.bulkDrawer.backToBalances : t.bulkDrawer.reviewTotals}
+                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 ${reviewOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
               </div>
-              <div className="min-w-0 text-right">
-                <p className="text-[11px] font-medium text-ink-muted">
-                  {t.bulkDrawer.change}
-                </p>
-                <p
-                  className={`mt-0.5 text-[13px] sm:text-[14px] font-semibold [overflow-wrap:anywhere] tabular-nums ${deltaColor}`}
-                >
-                  {balanceChangedIds.length === 0
-                    ? t.bulkDrawer.noChanges
-                    : formatSignedCurrency(projectedDelta, currency, lang)}
-                </p>
-              </div>
-            </div>
+            ) : (
+              <p className="mb-1 text-[14px] text-ink-muted tabular-nums" aria-live="polite">{changeCount}</p>
+            )}
+            <p aria-live="polite" aria-atomic="true" className={validationMessage && !shortViewport ? 'mb-2 text-[14px] text-ink-muted' : 'sr-only'}>{validationMessage}</p>
+            {shortViewport && validationMessage && <p className="text-[14px] text-ink-muted">{t.bulkDrawer.checkFields}</p>}
+            {!shortViewport && projectionGrid}
 
-            <div className="mt-2 flex items-center justify-between gap-3 min-[960px]:mt-4">
+            <div className="bulk-footer-actions mt-2 flex items-center justify-between gap-3 min-[960px]:mt-4">
               <span className="hidden text-[11px] text-ink-muted md:inline">
                 {t.bulkDrawer.shortcutHint}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="bulk-action-group ml-auto flex items-center gap-2">
                 <Dialog.Close disabled={isSaving} className="min-h-erra-control-touch cursor-pointer rounded-full border border-control-border bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle min-[960px]:min-h-erra-control-desktop">
                   {t.common.cancel}
                 </Dialog.Close>

@@ -32,6 +32,32 @@ describe('format utilities (en-US & id-ID, multi-currency 2-decimal)', () => {
     expect(formatSignedIDR(500_000, 'id')).toBe('+Rp 500.000,00');
   });
 
+  it('preserves legal high-magnitude cents with no scaled-double drift or sign change', () => {
+    const exactAmounts = [
+      [40_000_000_000_000.02, '40,000,000,000,000.02', '40.000.000.000.000,02'],
+      [98_765_432_109_876.25, '98,765,432,109,876.25', '98.765.432.109.876,25'],
+      [90_071_992_547_409.90, '90,071,992,547,409.90', '90.071.992.547.409,90'],
+      [22_517_998_136_852.48, '22,517,998,136,852.48', '22.517.998.136.852,48'],
+      [999_999_999_999_999.9, '999,999,999,999,999.90', '999.999.999.999.999,90'],
+      [1e15, '1,000,000,000,000,000.00', '1.000.000.000.000.000,00'],
+    ] as const;
+    for (const [value, en, id] of exactAmounts) {
+      expect(formatCurrency(value, 'IDR', 'en')).toBe(`Rp ${en}`);
+      expect(formatCurrency(value, 'IDR', 'id')).toBe(`Rp ${id}`);
+      expect(formatSignedCurrency(value, 'IDR', 'en')).toBe(`+Rp ${en}`);
+      expect(formatSignedCurrency(-value, 'IDR', 'id')).toBe(`-Rp ${id}`);
+    }
+    // A representable negative half-cent rounds toward +infinity, not away.
+    expect(formatCurrency(-40_000_000_000_000.125)).toBe('-Rp 40,000,000,000,000.12');
+    expect(formatCurrency(40_000_000_000_000.125)).toBe('Rp 40,000,000,000,000.13');
+    // Ordinary amount and near-zero behavior stays exactly as before.
+    expect(formatCurrency(1.005)).toBe('Rp 1.00');
+    expect(formatSignedCurrency(-0.005)).toBe('Rp 0.00');
+    expect(formatSignedCurrency(-1.125)).toBe('-Rp 1.12');
+    expect(formatSignedCurrency(0.004)).toBe('Rp 0.00');
+    expect(formatCurrency(1e22)).toBe('Rp 10,000,000,000,000,000,000,000.00');
+  });
+
   it('formats all 8 supported currencies with 2 decimals across en-US and id-ID', () => {
     expect(formatCurrency(1250.5, 'USD', 'en')).toBe('$1,250.50');
     expect(formatCurrency(1250.5, 'USD', 'id')).toBe('$1.250,50');

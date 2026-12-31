@@ -262,6 +262,16 @@
 .native-select-wrap > select:disabled { cursor: not-allowed; }
 .native-select-wrap > select:disabled + .native-select-arrow { opacity: .65; }
 @media (forced-colors: active) {
+  /* Keep current/toggled states distinguishable when the OS removes fills. */
+  :where(button[aria-current="page"], button[aria-pressed="true"]) {
+    border: 1px solid Highlight;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+  button.bg-cta-marigold { border: 1px solid ButtonText; }
   .native-select-wrap > select {
     -webkit-appearance: auto;
     appearance: auto;
@@ -275,6 +285,42 @@
   inset-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
   max-height: min(90dvh, calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom))));
 }
+
+/* Short balance editor chrome uses the original Erra pixel proportions.
+   Browser default text scaling must not double fixed padding, icons, or
+   footer gaps until they consume the input's scroll viewport. No text
+   size changes, no smaller targets, and ordinary-height layout is unchanged. */
+.erra-bulk-dialog[data-bulk-compact="true"] {
+  width: calc(100% - 32px);
+  inset-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  max-height: min(90dvh, calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))));
+}
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-header { padding: 8px var(--erra-layout-gutter-mobile); gap: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-close { width: var(--erra-control-height-touch); height: var(--erra-control-height-touch); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-close svg { width: 16px; height: 16px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-date-row { padding: 8px var(--erra-layout-gutter-mobile); gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-date-row input { padding: 6px 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-scroll { padding: 12px var(--erra-layout-gutter-mobile); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-groups { gap: 20px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading { margin-bottom: 8px; gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading h3 { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading h3 > span { width: 10px; height: 10px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-account-row { gap: 8px; padding: 12px 14px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-account-fields { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount-stack { gap: 4px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount { padding: 6px 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount > [aria-hidden="true"] { margin-inline-end: 6px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-note { padding: 6px 10px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-footer { padding: 8px var(--erra-layout-gutter-mobile); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-row { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-button { padding-inline: 12px; gap: 4px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-button svg { width: 14px; height: 14px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-footer-actions { margin-top: 8px; gap: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group > button { padding: 8px 16px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group > button:last-child { padding-inline: 20px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-panel { margin-top: 16px; padding: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-panel > h3 { margin-bottom: 12px; }
 
 /* Shared Erra welcome roles (v1.0 tokens). Only these entry screens use this
    layout; no mounted application's navigation, storage or dialog is changed. */
@@ -304,6 +350,7 @@
 }
 @media (pointer: coarse) {
   .erra-welcome-shell { --welcome-control: var(--erra-control-height-touch); }
+  .chart-data summary { min-height: var(--erra-control-height-touch); }
 }
 .erra-welcome-header { position: relative; z-index: 20; }
 .erra-welcome-header-inner {
@@ -361,6 +408,9 @@
 }
 .erra-welcome-actions { margin-top: 20px; }
 .erra-welcome-state-actions { margin-top: 12px; }
+@media (width <= 24rem) {
+  .erra-welcome-state .erra-welcome-control { padding-inline: 8px; }
+}
 .erra-welcome-control {
   display: inline-flex;
   align-items: center;
@@ -423,7 +473,7 @@
   padding: 12px;
   border-width: 1px;
   border-radius: var(--erra-control-input-radius);
-  font-size: 13px;
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
 }
 .erra-welcome-state {
@@ -451,7 +501,7 @@
 }
 .erra-welcome-help {
   margin: 8px 0 0;
-  font-size: var(--erra-typography-meta-size);
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
   color: var(--erra-color-muted);
 }
@@ -477,7 +527,7 @@
   align-items: flex-start;
   gap: 8px;
   color: var(--erra-color-muted);
-  font-size: var(--erra-typography-meta-size);
+  font-size: var(--erra-typography-body-size);
   line-height: 1.5;
 }
 .erra-welcome-privacy > svg { flex: 0 0 16px; margin-top: 1px; }

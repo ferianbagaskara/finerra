@@ -394,14 +394,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     <Dialog.Root open={open} onOpenChange={(next) => { if (!saveLock.current) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/25 dark:bg-black/50" />
-        <Dialog.Content {...dialogFocus} onEscapeKeyDown={preventDialogEscapeWhileConfirming} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
+        <Dialog.Content {...dialogFocus} onCloseAutoFocus={(event) => {
+          dialogFocus.onCloseAutoFocus(event);
+          if (!event.defaultPrevented) {
+            const main = document.querySelector<HTMLElement>('main');
+            if (main) { event.preventDefault(); main.focus({ preventScroll: true }); }
+          }
+        }} onEscapeKeyDown={preventDialogEscapeWhileConfirming} className="fixed top-1/2 left-1/2 z-[60] flex max-h-[90vh] w-[calc(100%-2rem)] max-w-erra-dialog -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none min-[960px]:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
                 {isEdit ? t.accountModal.editTitle : t.accountModal.addTitle}
               </Dialog.Title>
-              <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
+              <Dialog.Description className="mt-0.5 text-[14px] text-ink-muted">
                 {isEdit ? t.accountModal.editDesc : t.accountModal.addDesc}
               </Dialog.Description>
             </div>
@@ -478,7 +484,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </div>
                 <p
                   id="account-tier-help"
-                  className="mt-2 text-[12px] text-ink-muted"
+                  className="mt-2 text-[14px] text-ink-muted"
                 >
                   {t.comfort.tierHelp[tier]}
                 </p>
@@ -515,7 +521,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         className="w-full bg-transparent text-right text-[16px] min-[960px]:text-[14px] text-ink-primary tabular-nums outline-none"
                       />
                     </div>
-                    <p id="initial-amount-error" aria-live="polite" className={initialAmount.kind === 'invalid' ? 'mt-1 text-[12px] text-delta-down' : 'sr-only'}>{initialAmount.kind === 'invalid' ? t.accountModal.errInitialBalanceInvalid : ''}</p>
+                    <p id="initial-amount-error" aria-live="polite" className={initialAmount.kind === 'invalid' ? 'mt-1 text-[14px] text-delta-down' : 'sr-only'}>{initialAmount.kind === 'invalid' ? t.accountModal.errInitialBalanceInvalid : ''}</p>
                   </div>
                 )}
               </div>
@@ -575,7 +581,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {formError && (
                 <p
                   role="alert"
-                  className="text-[12px] font-medium text-delta-down"
+                  className="text-[14px] font-medium text-delta-down"
                 >
                   {formError}
                 </p>
@@ -661,12 +667,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       >
                         {t.common.save}
                       </button>
-                      <p id="new-snapshot-balance-error" aria-live="polite" className={newSnapshotAmount === null ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{newSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
+                      <p id="new-snapshot-balance-error" aria-live="polite" className={newSnapshotAmount === null ? 'w-full text-[14px] text-delta-down' : 'sr-only'}>{newSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
                     </div>
                   )}
 
                   {accountSnapshots.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border-hairline p-4 text-center text-[12px] text-ink-muted">
+                    <p className="rounded-xl border border-dashed border-border-hairline p-4 text-center text-[14px] text-ink-muted">
                       {t.accountModal.noSnapshotsYet}
                     </p>
                   ) : (
@@ -734,8 +740,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   {t.common.cancel}
                                 </button>
                               </div>
-                              <p id="edit-snapshot-date-error" aria-live="polite" className={editDateOccupied ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{editDateOccupied ? t.accountModal.snapshotDateOccupied : ''}</p>
-                              <p id="edit-snapshot-balance-error" aria-live="polite" className={editedSnapshotAmount === null ? 'w-full text-[12px] text-delta-down' : 'sr-only'}>{editedSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
+                              <p id="edit-snapshot-date-error" aria-live="polite" className={editDateOccupied ? 'w-full text-[14px] text-delta-down' : 'sr-only'}>{editDateOccupied ? t.accountModal.snapshotDateOccupied : ''}</p>
+                              <p id="edit-snapshot-balance-error" aria-live="polite" className={editedSnapshotAmount === null ? 'w-full text-[14px] text-delta-down' : 'sr-only'}>{editedSnapshotAmount === null ? t.bulkDrawer.invalidBalance : ''}</p>
                             </li>
                           );
                         }

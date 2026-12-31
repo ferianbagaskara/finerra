@@ -155,6 +155,78 @@ async function closeToGate(page) {
 }
 async function goTab(page, name) { await navigateTab(page, name); }
 try {
+  // Chart values are readable without hover, share real plotted data, and never leak in privacy mode.
+  for (const width of [320, 390, 1440]) for (const theme of ['light', 'dark']) for (const lang of ['en', 'id']) {
+    const { page, context } = await makePage({ width, height: width === 320 ? 640 : 900, theme, lang });
+    const fileBefore = await disk(page);
+    await openFixture(page);
+    const summary = page.locator('.chart-data summary').first();
+    await summary.waitFor();
+    assert.equal(await summary.textContent(), lang === 'en' ? 'View chart values' : 'Lihat nilai grafik');
+    assert.equal(await page.locator('.chart-data table').count(), 0, 'closed table does not mount a long history');
+    assert.equal(await page.locator('.chart-data p').first().evaluate(e => getComputedStyle(e).fontSize), '14px');
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    const table = page.locator('.chart-data table');
+    await table.waitFor();
+    assert.equal(await table.locator('tbody tr').count(), 2);
+    const values = await table.locator('tbody td').allTextContents();
+    assert.deepEqual(values, lang === 'en' ? ['Rp 400.00', 'Rp 500.00'] : ['Rp 400,00', 'Rp 500,00']);
+    const region = page.locator('.chart-data [role="region"]');
+    await region.focus();
+    assert.equal(await region.evaluate(e => getComputedStyle(e).outlineWidth), '2px');
+    assert(await summary.evaluate(e => e.getBoundingClientRect().height) >= (width < 960 ? 44 : 40));
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal page overflow');
+    await page.getByRole('button', { name: lang === 'en' ? 'Hide balances' : 'Sembunyikan saldo', exact: true }).click();
+    assert.equal(await page.locator('.chart-data').count(), 0, 'privacy removes text summary, table and region accessible names');
+    const ax = await page.locator('main').ariaSnapshot();
+    assert(!ax.includes('500.00') && !ax.includes('500,00'));
+    await page.getByRole('button', { name: lang === 'en' ? 'Show balances' : 'Tampilkan saldo', exact: true }).click();
+    await goTab(page, 'Insights');
+    await page.locator('.chart-data').first().waitFor();
+    assert.equal(await page.locator('.chart-data').count(), 2, 'no purchase data or invented zero summaries');
+    await page.locator('.chart-data summary').first().click();
+    await page.locator('.chart-data table').first().waitFor();
+    assert.equal(await page.locator('.chart-data table').first().locator('thead th').count(), 5, 'all plotted wealth series available');
+    assert.equal(await disk(page), fileBefore, 'reading chart values must not write to the financial file');
+    assert.deepEqual(await page.evaluate(() => window.__csp), []);
+    await context.close();
+  }
+  mark('chart-values-exact-keyboard-privacy-12-viewport-theme-language-configurations');
+  {
+    const { page, context } = await makePage();
+    await page.getByRole('button', { name: 'Try demo', exact: true }).click();
+    await page.getByText('Sample data only.', { exact: false }).waitFor();
+    assert(!await page.locator('main').textContent().then(s => s.includes('all four pages') || s.includes('browser copy')));
+    await goTab(page, 'Insights');
+    assert.equal(await page.locator('.chart-data').count(), 4);
+    for (const summary of await page.locator('.chart-data summary').all()) {
+      await summary.click();
+      await summary.locator('..').locator('table').waitFor();
+    }
+    assert.equal(await page.locator('.chart-data table').count(), 4);
+    await page.getByRole('button', { name: 'Hide balances', exact: true }).click();
+    assert.equal(await page.locator('.chart-data').count(), 0);
+    await context.close();
+  }
+  mark('read-only-demo-and-all-four-insights-chart-alternatives');
+  // Full monetary displays may wrap; rendering them must never round stored precision.
+  for (const width of [320, 390, 1440]) for (const theme of ['light', 'dark']) {
+    const { page, context } = await makePage({ width, height: 640, theme });
+    const precise = { ...fixture, accounts: [fixture.accounts[0]], snapshots: [{ ...fixture.snapshots[1], balance: 123456789012.12345 }] };
+    await openFixture(page, precise);
+    const original = await disk(page);
+    const value = page.locator('section[aria-label="Key metrics"] [data-numeric="true"]').first();
+    assert.equal(await value.textContent(), 'Rp 123,456,789,012.12');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'full monetary value reflows without horizontal page overflow');
+    await page.locator('.chart-data summary').click();
+    await page.locator('.chart-data table').waitFor();
+    assert.equal(await page.locator('.chart-data td').last().textContent(), 'Rp 123,456,789,012.12');
+    assert.equal(JSON.parse(await disk(page)).snapshots[0].balance, 123456789012.12345);
+    assert.equal(await disk(page), original, 'reading formatted money preserves exact file bytes');
+    await context.close();
+  }
+  mark('large-monetary-values-wrap-and-preserve-imported-precision');
   // Both untouched and successfully edited linked files stay isolated from preview.
   for (const edited of [false, true]) {
     const { page, context } = await makePage();

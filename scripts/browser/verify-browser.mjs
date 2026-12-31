@@ -230,7 +230,7 @@ try {
 
   // 1. Boot, Font, Favicon, Clean URL
   await page.goto(url);
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   assert.equal(await page.title(), 'Finerra');
   assert.equal(page.url(), url, 'Base URL must remain clean');
   const fontLoaded = await page.evaluate(async () => {
@@ -278,7 +278,7 @@ try {
   assert.equal(await page.locator('input[type=file]').count(), 0);
   await chooseFile(page, '{not valid json', 'bad.json');
   await page.getByRole('alert').waitFor();
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   mark('invalid-json-rejected');
 
   // 4. Import synthetic data & test workspace geometry across 320/390/768/960/1440 x Light/Dark x 4 tabs
@@ -355,28 +355,34 @@ try {
 
   // Standard 560px modals & drawer checks
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: /Update balances/i }).click();
+  const updateTrigger = page.getByRole('button', { name: /Update balances/i });
+  await updateTrigger.click();
   const drawer = page.getByRole('dialog');
   await drawer.waitFor();
   assert.equal(Math.round((await drawer.boundingBox()).width), 560, 'BulkUpdateDrawer width');
   await page.keyboard.press('Escape');
   await drawer.waitFor({ state: 'hidden' });
+  await updateTrigger.and(page.locator(':focus')).waitFor();
 
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
-  await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
+  const accountTrigger = page.getByRole('button', { name: 'Add account', exact: true }).first();
+  await accountTrigger.click();
   const accModal = page.getByRole('dialog');
   await accModal.waitFor();
   assert.equal(Math.round((await accModal.boundingBox()).width), 560, 'AccountModal width');
   await page.keyboard.press('Escape');
   await accModal.waitFor({ state: 'hidden' });
+  await accountTrigger.and(page.locator(':focus')).waitFor();
 
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Self-Debt', exact: true }).click();
-  await page.getByRole('button', { name: /Add purchase/i }).click();
+  const purchaseTrigger = page.getByRole('button', { name: /Add purchase/i });
+  await purchaseTrigger.click();
   const sdModal = page.getByRole('dialog');
   await sdModal.waitFor();
   assert.equal(Math.round((await sdModal.boundingBox()).width), 560, 'SelfDebtModal width');
   await page.keyboard.press('Escape');
   await sdModal.waitFor({ state: 'hidden' });
+  await purchaseTrigger.and(page.locator(':focus')).waitFor();
 
   const fileTrigger = page.getByRole('button', { name: /File status and actions/i });
   await fileTrigger.click();
@@ -386,6 +392,9 @@ try {
   assert.equal(Math.round((await exportModal.boundingBox()).width), 560, 'DataExportsModal width');
   await page.keyboard.press('Escape');
   await exportModal.waitFor({ state: 'hidden' });
+  // A hidden dialog can precede Radix's deferred opener restoration.
+  // Prove normal close restored focus before starting a separate journey.
+  await fileTrigger.and(page.locator(':focus')).waitFor();
   mark('desktop-1440-geometry-and-560px-dialogs');
 
   // 5. Keyboard flows & popover coordination
@@ -414,6 +423,40 @@ try {
   await page.keyboard.press('Shift+H');
   mark('keyboard-shortcuts-popover-coordination-privacy');
 
+  // Exercise the real unmount autofocus ordering deterministically. In the
+  // hosted failure the export dialog was already gone, but the deferred
+  // Radix FocusScope event still tried to restore focus to File. Model a
+  // newer workspace action arriving before that callback, without delaying
+  // the browser or making the normal journey's focus assertions weaker.
+  const rawBeforeFocusHandoff = await disk(page, 'finance-data.json');
+  const writesBeforeFocusHandoff = await page.evaluate(() => window.__writes);
+  await fileTrigger.click();
+  await page.getByRole('button', { name: /Data & CSV exports/i }).click();
+  await exportModal.waitFor();
+  await exportModal.evaluate((element) => {
+    window.__focusHandoffReached = false;
+    element.addEventListener('focusScope.autoFocusOnUnmount', () => {
+      const next = document.querySelector('button[aria-label="Open settings"]');
+      next.focus();
+      next.click();
+      window.__focusHandoffReached = document.activeElement === next;
+    }, { once: true });
+  });
+  await page.keyboard.press('Escape');
+  await exportModal.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.__focusHandoffReached === true);
+  const handoff = await settingsBtn.evaluate((element) => element === document.activeElement);
+  assert.equal(handoff, true, 'Deferred dialog close must not steal a newer valid Settings focus');
+  await page.getByRole('group', { name: 'Settings', exact: true }).waitFor();
+  assert.equal(await settingsBtn.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await settingsBtn.and(page.locator(':focus')).waitFor();
+  assert.equal(await settingsBtn.getAttribute('aria-expanded'), 'false');
+  assert.equal(await disk(page, 'finance-data.json'), rawBeforeFocusHandoff);
+  assert.equal(await page.evaluate(() => window.__writes), writesBeforeFocusHandoff);
+  mark('deferred-dialog-focus-handoff-preserves-newer-workspace-focus-and-file-bytes');
+
+
   // Cross-viewport x Light/Dark overflow + 960px header collision + mobile dock/popovers
   for (const theme of ['light', 'dark']) {
     await setTheme(page, theme);
@@ -441,7 +484,7 @@ try {
             });
             const desktopNav = document.querySelector('nav[aria-label="Primary navigation"]');
             const headerBtns = [...document.querySelectorAll('header button')].filter(
-              (b) => !desktopNav.contains(b),
+              (b) => !desktopNav.contains(b) && b.getBoundingClientRect().width > 0,
             );
             mobileTouchOk = headerBtns.every((b) => {
               const r = b.getBoundingClientRect();
@@ -533,7 +576,7 @@ try {
     fileName: 'future.json',
   });
   await page.reload();
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await page.getByRole('button', { name: /Export preserved data/i }).waitFor();
   const corruptBefore = await readFallbackRecord(page);
   const corruptDownload = await downloadText(page, page.getByRole('button', { name: /Export preserved data/i }));
@@ -546,7 +589,7 @@ try {
   // 8. Dirty file failure: invalid/cancelled replacement preserves recovery; confirmed selection archives it.
   const seedForReplace = makeSyntheticData(1);
   await page.goto(url);
-  await page.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await openFile(page, seedForReplace, 'active-doc.json');
   await page.evaluate(() => { window.__fileTest.failWrite = true; });
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
@@ -593,7 +636,7 @@ try {
   bootPage.setDefaultTimeout(6000);
   await attachCspMonitor(bootPage, 'boot-fallback');
   await bootPage.goto(url);
-  await bootPage.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await bootPage.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   await bootPage.evaluate(async () => {
     localStorage.setItem('gimme-theme', 'dark');
     localStorage.setItem('sibling-key', 'safe');
@@ -613,7 +656,7 @@ try {
   await refreshBtn.waitFor({ state: 'visible', timeout: 8000 });
   await bootPage.unroute('**/assets/*.js');
   await refreshBtn.click();
-  await bootPage.getByRole('heading', { name: /Open or create your finance data file/i }).waitFor();
+  await bootPage.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
   const afterRecovery = await bootPage.evaluate(async () => {
     const keys = 'caches' in window ? await caches.keys() : [];
     return {
