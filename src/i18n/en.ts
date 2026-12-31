@@ -331,6 +331,10 @@ export const en = {
   bulkDrawer: {
     title: 'Update balances',
     description: 'Edit balances, review, then save.',
+    shortDescription: 'Edit, review, then save.',
+    reviewTotals: 'Review totals',
+    backToBalances: 'Back to balances',
+    checkFields: 'Check highlighted fields.',
     closeAria: 'Close update balances dialog',
     snapshotDate: 'Balance date',
     emptyPrompt: 'Add your first account to start recording balances.',

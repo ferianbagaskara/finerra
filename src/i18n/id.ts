@@ -333,6 +333,10 @@ export const id: TranslationDict = {
   bulkDrawer: {
     title: 'Perbarui saldo',
     description: 'Ubah saldo, tinjau, lalu simpan.',
+    shortDescription: 'Ubah, tinjau, simpan.',
+    reviewTotals: 'Tinjau total',
+    backToBalances: 'Kembali ke saldo',
+    checkFields: 'Periksa kolom yang ditandai.',
     closeAria: 'Tutup dialog perbarui saldo',
     snapshotDate: 'Tanggal catatan',
     emptyPrompt: 'Tambahkan rekening pertama untuk mulai mencatat saldo.',

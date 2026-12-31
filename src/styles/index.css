@@ -286,6 +286,42 @@
   max-height: min(90dvh, calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom))));
 }
 
+/* Short balance editor chrome uses the original Erra pixel proportions.
+   Browser default text scaling must not double fixed padding, icons, or
+   footer gaps until they consume the input's scroll viewport. No text
+   size changes, no smaller targets, and ordinary-height layout is unchanged. */
+.erra-bulk-dialog[data-bulk-compact="true"] {
+  width: calc(100% - 32px);
+  inset-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  max-height: min(90dvh, calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))));
+}
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-header { padding: 8px var(--erra-layout-gutter-mobile); gap: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-close { width: var(--erra-control-height-touch); height: var(--erra-control-height-touch); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-close svg { width: 16px; height: 16px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-date-row { padding: 8px var(--erra-layout-gutter-mobile); gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-date-row input { padding: 6px 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-scroll { padding: 12px var(--erra-layout-gutter-mobile); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-groups { gap: 20px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading { margin-bottom: 8px; gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading h3 { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-tier-heading h3 > span { width: 10px; height: 10px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-account-row { gap: 8px; padding: 12px 14px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-account-fields { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount-stack { gap: 4px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount { padding: 6px 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-amount > [aria-hidden="true"] { margin-inline-end: 6px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-note { padding: 6px 10px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-footer { padding: 8px var(--erra-layout-gutter-mobile); }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-row { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-button { padding-inline: 12px; gap: 4px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-button svg { width: 14px; height: 14px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-footer-actions { margin-top: 8px; gap: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group { gap: 8px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group > button { padding: 8px 16px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-action-group > button:last-child { padding-inline: 20px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-panel { margin-top: 16px; padding: 12px; }
+.erra-bulk-dialog[data-bulk-compact="true"] .bulk-review-panel > h3 { margin-bottom: 12px; }
+
 /* Shared Erra welcome roles (v1.0 tokens). Only these entry screens use this
    layout; no mounted application's navigation, storage or dialog is changed. */
 .erra-welcome-shell {

@@ -25,6 +25,7 @@ This log records user-visible and maintenance changes, following the structure o
 - Documented safe cross-device transfer, external synchronization limitations and the physical-device release checks.
 
 ### Fixed
+- Short-screen balance editor retains an entirely visible first 44px input before and after webfonts load, with fixed Save/Cancel and a live review disclosure in the scroll body; enlarged browser default text no longer consumes the editor viewport through doubled fixed padding.
 - Deferred dialog close restores the opener only when focus has not already moved to another usable workspace control.
 - Preserve legal high-magnitude monetary cents passed to the display formatter without an intermediate scaled floating-point rounding error; domain rounding, calculations and exact stored values stay unchanged.
 - Compact Wealth tables keep the complete account balance onscreen, with dates under account names and every sort key still available.

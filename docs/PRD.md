@@ -59,7 +59,7 @@
 ## 5. Desktop Ergonomics & Mobile Responsiveness
 - **Desktop shortcuts (single-key group can be turned off in Settings → Keyboard shortcuts):** `1`–`5` navigation (4 Insights, 5 Self-Plan), `U` open `BulkUpdateDrawer`, `N` add new account/item, `Shift + H` privacy blur, `Esc` dismiss modal/drawer.
 - **Mobile/Tablet:** Compact top header, sticky bottom tab bar, visible privacy-blur toggle button, labelled page-level primary action and clean stacked/scrollable tables. First-use Overview/Self-Plan actions are contextual; Wealth provides direct Add account and View accounts access before the list.
-- **`BulkUpdateDrawer`:** Auto-select on focus, `Enter` advances to next field, `Ctrl/Cmd + Enter` saves, live projected total & delta footer.
+- **`BulkUpdateDrawer`:** Auto-select on focus, `Enter` advances to next field, `Ctrl/Cmd + Enter` saves, live projected total & delta footer. On a short viewport, Review totals in the fixed footer opens the same live summary in the scroll body; Back to balances restores the previous edit position.
 - **Safety UX:** Backdrop-click dismissal on all drawers/modals, 2-step 5-second auto-resetting delete confirmations (deleting an account warns that its snapshot history will be removed), and 2.5s auto-dismiss `Toast` notifications.
 
 ## 6. Core Math & Domain Rules
