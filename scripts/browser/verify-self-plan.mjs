@@ -1,3 +1,5 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -250,7 +252,7 @@ try {
       assert.deepEqual(purchased.selfDebtItems[1],{id:created.selfPlanItems[0].id,name:'New planned monitor',purchasePrice:2500,boughtDate:'2026-12-29',refreshDate:'2028-12-29',note:'For work',convertedFromPlan:created.selfPlanItems[0]});
       assert(await p.page.getByText('Purchase saved to Self-Debt.',{exact:true}).isVisible());
       const raw = await disk(p.page);
-      await p.page.reload();
+      await reloadAndOpenFile(p.page);
       await p.page.getByRole('heading',{name:'Self-Plan',exact:true}).waitFor();
       assert.equal(await disk(p.page),raw); assert.equal(await writes(p),0);
       await view(p,'Self-Debt');
@@ -303,6 +305,7 @@ try {
       assert.deepEqual(rescue.snapshots,plans.snapshots);
       await p.page.evaluate(()=>window.__fileTest.failWrite=false);
       await p.page.getByRole('button',{name:'Save recovery to new file',exact:true}).click();
+      await openSavedRecovery(p.page);
       await p.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
       assert.deepEqual(JSON.parse(await disk(p.page,'recovered.json')),rescue);
       assert.equal(await disk(p.page),raw);
@@ -357,14 +360,20 @@ try {
       assert(await p.page.getByText('Laptop',{exact:true}).last().isVisible());
       await p.page.keyboard.press('Control+s');
       assert.equal(await writes(p),0);
-      await p.page.reload(); await p.page.getByRole('heading',{name:'Read-only demo',exact:true}).waitFor(); await view(p);
+      await reloadAndOpenFile(p.page); await p.page.getByRole('heading',{name:'Read-only demo',exact:true}).waitFor(); await view(p);
       assert.equal(await p.page.getByRole('button',{name:'Add plan',exact:true}).count(),0);
       assert.equal(await disk(p.page),raw);
       assert.equal(await writes(p),0);
       assert.equal(await kv(p.page,'finerra:fallback-working-copy:v1'),undefined);
       await p.page.getByRole('button',{name:'Exit demo',exact:true}).click();
-      // Exit after refresh returns to normal verified handle hydration.
-      await p.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+      // Refresh discards the active session. Exit requires explicit file selection,
+      // never displays private plan data or writes before the owner chooses it.
+      await p.page.getByRole('button',{name:'Open existing file',exact:true}).waitFor();
+      assert.deepEqual(await p.page.locator('main button').allTextContents(),['Open existing file','Create new file','Try demo']);
+      assert.equal(await p.page.getByText('Future camera',{exact:true}).count(),0);
+      assert.equal(await disk(p.page),raw);
+      assert.equal(await writes(p),0);
+      await openFile(p.page);
       await view(p);
       assert(await p.page.getByText('Future camera',{exact:true}).last().isVisible());
       assert.equal(await p.page.getByText('Laptop',{exact:true}).count(),0);

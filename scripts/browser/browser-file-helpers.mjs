@@ -43,7 +43,15 @@ export async function disk(page, name = 'private.json', content) {
     return (await window.__fileNative.getFile.call(h)).text();
   }, { name, content: content === undefined || typeof content === 'string' ? content : JSON.stringify(content) });
 }
+export async function acknowledgeRescue(page) {
+  const back = page.getByRole('button', { name: 'Back to welcome', exact: true });
+  if (await back.isVisible()) {
+    await page.getByRole('checkbox', { name: /I understand this copy/ }).check();
+    await back.click();
+  }
+}
 export async function chooseFile(page, data, name = 'private.json') {
+  await acknowledgeRescue(page);
   if (data !== undefined) await disk(page, name, data);
   await page.evaluate(name => { window.__fileTest.chosen = name; }, name);
   await page.getByRole('button', { name: /^(Open existing file|Buka file yang ada)$/ }).click();
@@ -82,4 +90,37 @@ export async function navigateTab(page, name, dock = page.locator('nav:visible')
   }
   await trigger.click();
   await page.getByRole('heading', { name, exact: true }).waitFor();
+}
+
+// A verified rescue export returns to normal welcome, never opens an editor.
+// Deliberately choose the saved file through the same visible picker action.
+export async function openSavedRecovery(page) {
+  await page.getByRole('button', { name: 'Open existing file', exact: true }).waitFor();
+  await page.evaluate(() => {
+    if (window.__fileTest) window.__fileTest.chosen = window.__fileTest.saveTarget;
+    else window.__chosen = window.__saveTarget;
+  });
+  await page.getByRole('button', { name: 'Open existing file', exact: true }).click();
+}
+
+// Existing feature suites continue their selected-file journey explicitly after
+// reload. New boot/multi-tab regressions call page.reload directly and assert
+// that it stays at welcome. This never reads shared last-handle metadata.
+export async function reloadAndOpenFile(page) {
+  const active = await page.getByRole('button', { name: /File status and actions|Status dan opsi file/ }).isVisible();
+  const selection = active ? await page.evaluate(() => window.__fileTest?.chosen ?? window.__chosen) : null;
+  const tab = active ? await page.locator('main h1').first().textContent() : null;
+  await page.reload();
+  if (!active || !selection) return;
+  await page.waitForFunction(() => {
+    const text=document.querySelector('main h1')?.textContent;
+    return text && text !== 'Loading Finerra' && text !== 'Memuat Finerra';
+  });
+  const open=page.getByRole('button',{name:'Open existing file',exact:true});
+  if (await open.isVisible()) {
+    await page.evaluate(name => {if(window.__fileTest)window.__fileTest.chosen=name;else window.__chosen=name;},selection);
+    await open.click();
+    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    if (tab && tab !== 'Overview' && ['Wealth','Self-Debt','Self-Plan','Insights'].includes(tab)) await navigateTab(page,tab);
+  }
 }

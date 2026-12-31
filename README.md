@@ -18,10 +18,12 @@ Finerra is a local-first personal finance tracker for wealth, liquidity, purchas
 
 1. Open the [live app](https://ferianbagaskara.github.io/finerra/). Choose **Try demo** for an isolated, read-only tour through all five pages. It does not change your data.
 2. To edit your own data, use a desktop browser with native file-picker and write support (such as a compatible Chrome or Edge installation). Click **Open existing file** for your latest JSON, or select your currency and click **Create new file**. Choose the actual local file.
-3. Changes you explicitly save write directly to that file. After refresh, Finerra can resume a permitted linked file; otherwise choose **Continue with this file** or reconnect.
+3. Changes you explicitly save write directly to that file. After refresh or Close / Switch, choose **Open existing file** explicitly. There is no automatic file reopen, Continue or recent-file action.
 4. If the required APIs are unavailable, Create/Open are disabled. The demo and recovery downloads still work. Use a supported browser to edit; there is no editable browser-copy fallback.
 
-For an editable practice file, download the example JSON on the welcome screen and open it as a separate local file. If browser storage prevents safe demo isolation, use that example instead.
+The normal welcome has only **Open existing file**, **Create new file** and **Try demo**. An actual unsaved or legacy copy opens a separate safety handoff so you can export it without losing data; it is not a normal fourth action. Downloads never clear the recovery guard.
+
+Finerra is a regular web app, not an installable/offline PWA. An already-loaded page can keep working while open, but reopening offline is not guaranteed. The same build supports a project subpath or domain root; current hosting is unchanged. See [portable deployment and PWA retirement](docs/PORTABLE_DEPLOYMENT.md).
 
 ## Data ownership & safety
 

@@ -157,17 +157,24 @@ if (pkg.license !== 'UNLICENSED') {
   errors.push('package.json [license] Must keep "license": "UNLICENSED"');
 }
 
-// Verify vite.config.ts subpath & scoped cache
+// One artifact works at a project prefix or custom-domain root; no new PWA.
 const viteConfig = await readFile(path.join(ROOT, 'vite.config.ts'), 'utf8');
-for (const snippet of [
-  "base: '/finerra/'",
-  "start_url: '/finerra/'",
-  "scope: '/finerra/'",
-  "cacheId: 'finerra'",
-]) {
-  if (!viteConfig.includes(snippet)) {
-    errors.push(`vite.config.ts [subpath] Missing required setting: ${snippet}`);
+if (!viteConfig.includes("base: './'")) errors.push('vite.config.ts [portable-base] Expected relative base');
+if (/vite-plugin-pwa|VitePWA|registerSW/.test(viteConfig) || pkg.devDependencies?.['vite-plugin-pwa']) {
+  errors.push('PWA generation must remain removed; keep only the retirement endpoints');
+}
+if (/rel="(?:manifest|apple-touch-icon)"/.test(indexHtml)) errors.push('index.html must not advertise PWA installation');
+for (const name of ['sw.js', 'retire-pwa.js']) {
+  const retirement = await readFile(path.join(ROOT, 'public', name), 'utf8');
+  if (/indexedDB|localStorage|sessionStorage|clients\.claim|clients\.matchAll|\.navigate\(|location\.reload|serviceWorker\.register/.test(retirement)) {
+    errors.push(`${name} [retirement] Must not touch data, install a worker, claim clients or reload`);
   }
+}
+
+const worker = await readFile(path.join(ROOT, 'public', 'sw.js'), 'utf8');
+const pageRetirement = await readFile(path.join(ROOT, 'public', 'retire-pwa.js'), 'utf8');
+if (/self\.skipWaiting\s*\(/.test(worker) || /\.unregister\s*\(|caches\.delete\s*\(/.test(pageRetirement)) {
+  errors.push('PWA retirement must wait naturally; page scripts must not evict active old clients');
 }
 
 // Verify docs/PROGRESS.md line cap
@@ -189,5 +196,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Quality check passed (${srcFiles.length} src files + ${publicFiles.length} public scripts, CSP, package invariants, Vite subpath, PROGRESS line cap).`,
+  `Quality check passed (${srcFiles.length} src files + ${publicFiles.length} public scripts, CSP, package invariants, portable base and PWA retirement, PROGRESS line cap).`,
 );

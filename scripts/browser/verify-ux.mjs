@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import { navigateTab } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -283,13 +284,13 @@ try {
     assert.equal(await disk(page), diskBefore);
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Exit demo', exact: true }).click();
-    await page.getByRole('button', { name: /Continue with this file/ }).waitFor();
+    await page.getByRole('button', { name: 'Open existing file', exact: true }).waitFor();
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Try demo', exact: true }).click();
     await page
       .getByRole('heading', { name: 'Read-only demo', exact: true })
       .waitFor();
-    await page.reload();
+    await reloadAndOpenFile(page);
     await page
       .getByRole('heading', { name: 'Read-only demo', exact: true })
       .waitFor();
@@ -301,9 +302,9 @@ try {
     assert.equal(await page.evaluate(() => window.__fileReads), 0);
     assert.equal(await dumpDb(page), before);
     await page.getByRole('button', { name: 'Exit demo', exact: true }).click();
-    // A reload discards the live session; boot reopens only a persistable file handle.
+    // A reload discards the live session; exit returns to explicit file selection.
     await page
-      .getByRole('heading', { name: /Overview|Open or create/ })
+      .getByRole('heading', { name: /Overview|Open or create|Close or switch file|Your wealth and purchase plans/ })
       .first()
       .waitFor();
     assert.equal(
@@ -521,6 +522,7 @@ try {
   // Existing atomic stale-tab guard still wins against a stale open form.
   const other = await context.newPage();
   await other.goto(url);
+  await other.getByRole('button', { name: 'Open existing file', exact: true }).click();
   await other.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   await page
     .getByRole('button', { name: 'Update balances', exact: true })
@@ -585,7 +587,7 @@ try {
   await volatile.page.locator('#bulk-input-cash').fill('260');
   await volatile.page.getByRole('button', { name: 'Save balances', exact: true }).click();
   await volatile.page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
-  assert(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).isDisabled());
+  assert.equal(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).count(), 0);
   assert(await volatile.page.evaluate(() => {
     const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented;
   }));
@@ -594,7 +596,7 @@ try {
   const recovered = await downloadText(volatile.page, volatile.page.getByRole('button', { name: 'Download recovery JSON', exact: true }));
   assert(JSON.parse(recovered).snapshots.some(s => s.accountId === 'cash' && s.balance === 260));
   assert.equal(await disk(volatile.page), originalDisk);
-  assert(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).isDisabled());
+  assert.equal(await volatile.page.getByRole('button', { name: 'Try demo', exact: true }).count(), 0);
   await volatile.page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
   assert.equal(await volatile.page.getByRole('button', { name: /File status.*Saved/ }).count(), 0);
   await volatile.context.close();
@@ -654,11 +656,10 @@ try {
       .count(),
     0,
   );
-  await blocked.page
-    .getByRole('button', { name: /Download example data/ })
-    .waitFor();
+  assert.equal(await blocked.page.locator('main button').count(), 3);
+  assert.equal(await blocked.page.getByRole('button', { name: /Download example data/ }).count(), 0);
   await blocked.context.close();
-  mark('blocked-demo-marker-retains-download-fallback');
+  mark('blocked-demo-marker-retains-three-action-welcome-with-honest-error');
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ checks, configurations, errors }, null, 2));
 } catch (error) {

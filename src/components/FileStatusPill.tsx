@@ -35,6 +35,8 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   const diskWriteError = useFinerraStore((s) => s.diskWriteError);
   const conflict = useFinerraStore((s) => s.conflict);
 
+  const recoveryArchives = useFinerraStore((s) => s.recoveryArchives);
+  const downloadRecoveryCopy = useFinerraStore((s) => s.downloadRecoveryCopy);
   const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
   const retryDiskSave = useFinerraStore((s) => s.retryDiskSave);
   const regrantFilePermission = useFinerraStore((s) => s.regrantFilePermission);
@@ -228,6 +230,19 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
               />
               <span>{t.filePill.dataAndCsvExports}</span>
             </button>
+
+            {recoveryArchives.length > 0 && (
+              <details className="px-3 py-2 text-[14px]">
+                <summary className="cursor-pointer min-h-11 flex items-center">{t.fileOnly.olderCopies}</summary>
+                <div className="flex flex-col gap-1">
+                  {recoveryArchives.map((copy, index) => (
+                    <button type="button" key={index} className="min-h-11 rounded-xl px-2 py-2 text-left hover:bg-subtle [overflow-wrap:anywhere]" onClick={() => { downloadRecoveryCopy(copy); pushToast(t.fileOnly.downloadStarted); }}>
+                      {t.fileOnly.downloadRecovery} · {index + 1} · {copy.fileName}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
 
             <div className="my-1 h-px bg-border-hairline" aria-hidden="true" />
 

@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -146,7 +147,7 @@ try {
       const checkbox = page.getByRole('checkbox', { name: 'Enable single-key shortcuts' }); assert(await checkbox.isChecked()); await checkbox.uncheck();
       await page.keyboard.press('Escape'); await page.keyboard.press('2'); await page.keyboard.press('n'); await page.keyboard.press('u');
       assert(await page.getByRole('heading', { name: 'Overview', exact: true }).isVisible()); assert.equal(await page.getByRole('dialog').count(), 0);
-      await page.reload(); await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+      await reloadAndOpenFile(page); await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
       await page.keyboard.press('2'); assert(await page.getByRole('heading', { name: 'Overview', exact: true }).isVisible());
       await settings.click(); await page.getByText('Keyboard shortcuts', { exact: true }).click(); assert(!await checkbox.isChecked()); await checkbox.check();
       await page.keyboard.press('Escape'); await page.keyboard.press('2'); await page.getByRole('heading', { name: 'Wealth', exact: true }).waitFor();

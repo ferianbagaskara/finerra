@@ -1,5 +1,8 @@
 export const PRELOAD_RELOAD_STORAGE_KEY = 'finerra-preload-reload';
-export const FINERRA_BASE_PATH = '/finerra/';
+// Historical PWA scope is a migration identifier, not an asset base.
+export const FINERRA_BASE_PATH = typeof document === 'undefined'
+  ? '/finerra/'
+  : new URL('./', document.baseURI).pathname;
 export const FINERRA_STORAGE_KEY_PREFIXES = [
   'finerra-',
   'finerra:',
@@ -101,8 +104,8 @@ export function isFinerraStorageKey(key: string): boolean {
 }
 
 /**
- * Matches only Cache Storage entries owned by Finerra (`finerra`, `finerra-*`,
- * or Workbox scope-qualified caches strictly scoped to `/finerra/`).
+ * Matches only the known precache names at this exact deployment scope.
+ * Generic Workbox at root could belong to a different app and is never removed.
  * Never matches unrelated sibling caches that merely contain `finerra` as a substring.
  */
 export function isFinerraCacheName(
@@ -115,17 +118,15 @@ export function isFinerraCacheName(
   const normalizedBase = normalizeBasePath(basePath);
   const escapedBase = normalizedBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const workboxScopedPattern = new RegExp(
-    `^workbox-[a-z0-9-]+-https?:\\/\\/[^/]+${escapedBase}$`,
+    `^workbox-precache-v2-https?:\\/\\/[^/]+${escapedBase}$`,
     'i',
   );
   const finerraScopedPattern = new RegExp(
-    `^finerra-[a-z0-9-]+-https?:\\/\\/[^/]+${escapedBase}$`,
+    `^finerra-precache-v2-https?:\\/\\/[^/]+${escapedBase}$`,
     'i',
   );
   return (
-    cacheName === 'finerra' ||
-    cacheName.startsWith('finerra-') ||
-    workboxScopedPattern.test(cacheName) ||
+    (normalizedBase === '/finerra/' && workboxScopedPattern.test(cacheName)) ||
     finerraScopedPattern.test(cacheName)
   );
 }
@@ -139,7 +140,6 @@ export function isFinerraServiceWorkerScope(
   basePath: string = FINERRA_BASE_PATH,
 ): boolean {
   const normalizedBase = normalizeBasePath(basePath);
-  const normalizedNoSlash = normalizedBase.replace(/\/$/, '');
   const resolvedOrigin =
     origin ?? (typeof window !== 'undefined' ? window.location?.origin : undefined);
 
@@ -149,8 +149,7 @@ export function isFinerraServiceWorkerScope(
       return false;
     }
     return (
-      parsed.pathname === normalizedNoSlash ||
-      parsed.pathname.startsWith(normalizedBase)
+      normalizedBase === '/finerra/' && parsed.pathname === normalizedBase
     );
   } catch {
     return false;

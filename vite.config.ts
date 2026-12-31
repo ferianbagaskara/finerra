@@ -1,76 +1,20 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { VitePWA } from 'vite-plugin-pwa';
 
 const buildId =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
     ?.env?.FINERRA_BUILD_ID ?? Date.now().toString(36);
 
 export default defineConfig({
-  base: '/finerra/',
+  base: './',
   define: {
     __FINERRA_BUILD_ID__: JSON.stringify(buildId),
   },
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: [
-        'boot-fallback.js',
-        'favicon.svg',
-        'apple-touch-icon.png',
-        'pwa-192x192.png',
-        'pwa-512x512.png',
-        'pwa-maskable-512x512.png',
-      ],
-      manifest: {
-        name: 'Finerra — Financial with Luck',
-        short_name: 'Finerra',
-        description: 'Local-first personal wealth, purchase planning and self-debt tracker.',
-        start_url: '/finerra/',
-        scope: '/finerra/',
-        display: 'standalone',
-        background_color: '#F6F7F9',
-        theme_color: '#1F2937',
-        icons: [
-          {
-            src: '/finerra/pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/finerra/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/finerra/pwa-maskable-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-          {
-            src: '/finerra/favicon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
-        ],
-      },
-      workbox: {
-        cacheId: 'finerra',
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
-        cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
-        navigateFallback: '/finerra/index.html',
-        navigateFallbackAllowlist: [/^\/finerra(\/|$)/],
-      },
-    }),
+
   ],
   build: {
     assetsInlineLimit: 0,

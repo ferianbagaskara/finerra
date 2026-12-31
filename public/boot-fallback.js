@@ -1,9 +1,6 @@
 (function () {
-  var BASE_PATH = '/finerra/';
-  var BASE_NO_SLASH = '/finerra';
+  var BASE_PATH = new URL('./', document.currentScript.src).pathname;
   var STORAGE_PREFIXES = ['finerra-', 'finerra:'];
-  var WORKBOX_SCOPED_RE = /^workbox-[a-z0-9-]+-https?:\/\/[^/]+\/finerra\/$/i;
-  var FINERRA_SCOPED_RE = /^finerra-[a-z0-9-]+-https?:\/\/[^/]+\/finerra\/$/i;
   var FALLBACK_TIMEOUT_MS = 5000;
 
   function isFinerraStorageKey(key) {
@@ -15,26 +12,14 @@
   }
 
   function isFinerraCacheName(name) {
-    if (typeof name !== 'string' || name.length === 0) return false;
-    return (
-      name === 'finerra' ||
-      name.indexOf('finerra-') === 0 ||
-      WORKBOX_SCOPED_RE.test(name) ||
-      FINERRA_SCOPED_RE.test(name)
-    );
+    var scope = window.location.origin + BASE_PATH;
+    return name === 'finerra-precache-v2-' + scope ||
+      (BASE_PATH === '/finerra/' && name === 'workbox-precache-v2-' + scope);
   }
 
   function isFinerraScope(scope) {
-    try {
-      var parsed = new URL(scope, window.location.origin);
-      if (parsed.origin !== window.location.origin) return false;
-      return (
-        parsed.pathname === BASE_NO_SLASH ||
-        parsed.pathname.indexOf(BASE_PATH) === 0
-      );
-    } catch (err) {
-      return false;
-    }
+    // No new deployment registers a worker. Only this historical scope did.
+    return BASE_PATH === '/finerra/' && scope === window.location.origin + BASE_PATH;
   }
 
   function clearFinerraSessionKeys() {

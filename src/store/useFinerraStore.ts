@@ -748,11 +748,13 @@ export function createFinerraStore(
             lastOpenedAt: staged.nowIso,
             isDirty: false,
           },
-          isDocumentOpen: true,
-          isSwitchingDocument: false,
+          isDocumentOpen: !savedSameData,
+          isSwitchingDocument: savedSameData,
           activeTab: 'overview',
         });
-        get().pushToast(toastText().connectedFile(staged.fileName), 'success');
+        get().pushToast(savedSameData
+          ? getTranslations(useLanguageStore.getState().lang).fileOnly.recoverySaved(staged.fileName)
+          : toastText().connectedFile(staged.fileName), 'success');
         return true;
       }
 
@@ -786,8 +788,8 @@ export function createFinerraStore(
             lastOpenedAt: staged.nowIso,
             isDirty: false,
           },
-          isDocumentOpen: true,
-          isSwitchingDocument: false,
+          isDocumentOpen: !savedSameData,
+          isSwitchingDocument: savedSameData,
           activeTab: 'overview',
         });
         get().pushToast(toastText().createdFile(staged.fileName), 'success');
@@ -1204,74 +1206,10 @@ export function createFinerraStore(
                 return;
               }
 
-              // Safe auto-resume when read/write permission is already granted (zero writes).
-              if (inspection.status === 'ready') {
-                try {
-                  const readResult = await readFinerraDataFromHandle(
-                    inspection.handle,
-                  );
-                  set({
-                    storageMode: 'file_system',
-                    fileConnectionStatus: 'connected',
-                    fileHandle: inspection.handle,
-                    fileName: readResult.fileName,
-                    data: readResult.data,
-                    lastSyncedMeta: toMetaSnapshot(readResult.data),
-                    lastSyncedRaw: readResult.rawText,
-                    diskWriteError: null,
-                    isDirty: false,
-                    hasUnpersistedEdits: false,
-                    conflict: null,
-                    newerDiskFile: null,
-                    bootNotice: null,
-                    preservedIncompatibleData: null,
-                    recentFile: {
-                      source: 'file_handle',
-                      fileName: readResult.fileName,
-                      lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
-                      isDirty: false,
-                    },
-                    isDocumentOpen: true,
-                    isSwitchingDocument: false,
-                    activeTab: restoredTab,
-                    isHydrated: true,
-                  });
-                  return;
-                } catch (err) {
-                  set({
-                    storageMode: 'file_system',
-                    fileConnectionStatus: 'needs_permission',
-                    fileHandle: inspection.handle,
-                    fileName: resolvedName,
-                    data: createEmptyFinanceData(resolveNowIso()),
-                    lastSyncedMeta: null,
-                    lastSyncedRaw: null,
-                    diskWriteError: null,
-                    isDirty: false,
-                    hasUnpersistedEdits: false,
-                    conflict: null,
-                    newerDiskFile: null,
-                    bootNotice:
-                      err instanceof Error && err.message
-                        ? err.message
-                        : getCorruptedNotice(),
-                    preservedIncompatibleData: null,
-                    recentFile: {
-                      source: 'file_handle',
-                      fileName: resolvedName,
-                      lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
-                      isDirty: false,
-                    },
-                    isDocumentOpen: false,
-                    isSwitchingDocument: false,
-                    activeTab: restoredTab,
-                    isHydrated: true,
-                  });
-                  return;
-                }
-              }
-
-              // Permission prompt/denied requires an explicit user gesture on ConnectionGate.
+              // A persisted handle is shared across tabs, not proof of this
+              // tab's intent. Clean startup always asks for an explicit picker
+              // selection; never silently reopen another tab's last file.
+              // Granted/prompt/denied handles all require Open existing file at startup.
               set({
                 storageMode: 'file_system',
                 fileConnectionStatus: 'needs_permission',

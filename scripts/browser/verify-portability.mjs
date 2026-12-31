@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -102,7 +103,7 @@ try {
   assert.deepEqual(rescueData.snapshots.slice(0,2),fixture.snapshots);
   const held=await kv(b.page,journal);
   assert.deepEqual(held.data,rescueData,'Downloaded rejected attempt retained as explicit emergency recovery');
-  await b.page.reload();await b.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();
+  await reloadAndOpenFile(b.page);await b.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();
   assert.deepEqual(await kv(b.page,journal),held,'Rejected attempt survives B reload');
   assert.equal(await b.raw(),latest);
   assert.equal(await b.page.getByRole('button',{name:'Retry disk save',exact:true}).count(),0,'No retry of unknown/stale baseline after reload');
@@ -144,7 +145,7 @@ try {
   assert.equal(await unsupported.page.locator('input[type=file]').count(),0);
   // An old emergency copy can be transferred out, never activated as an editable browser document.
   await kv(unsupported.page,journal,{data:result,fileName:'transferred.json',isDirty:true,lastSavedAt:'2026-12-29T00:00:00Z'});
-  await unsupported.page.reload();
+  await reloadAndOpenFile(unsupported.page);
   await unsupported.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();
   const download=await downloadText(unsupported.page,unsupported.page.getByRole('button',{name:'Download recovery JSON',exact:true}));
   assert.deepEqual(JSON.parse(download),result);

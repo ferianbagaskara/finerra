@@ -8,8 +8,10 @@ import { assertNativeSelect } from './select-role.mjs';
 const executablePath = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean).find(existsSync);
 const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), headless: true });
 const baseline = process.env.FINERRA_BORDER_BASELINE_DIST;
-const server = await preview({ ...(baseline ? { build: { outDir: baseline } } : {}), preview: { host: '127.0.0.1', port: 0 } });
+const server = await preview({ base: '/finerra/', ...(baseline ? { build: { outDir: baseline } } : {}), preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g, '');
+// Exercise the historical Pages mount explicitly; strict root/prefix asset
+// validation is owned by verify-portable-boot, independent of Vite fallback.
 assert(url.endsWith('/finerra/'));
 const fixture = {
   schemaVersion: 1, meta: { revision: 1, updatedAt: '2026-12-28T00:00:00.000Z', currency: 'IDR' },

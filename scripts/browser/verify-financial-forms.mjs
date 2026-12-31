@@ -1,3 +1,4 @@
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -118,6 +119,6 @@ try {
   const failed=await profile(),failedRaw=await failed.raw();button=await editPurchase(failed);await failed.dialog.locator('#sd-price').fill('999.99');
   await failed.page.evaluate(()=>window.__fileTest.failWrite=true);await button.click();await failed.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();await unchanged(failed,failedRaw);
   const rescue=JSON.parse(await downloadText(failed.page,failed.page.getByRole('button',{name:'Download recovery JSON',exact:true})));assert.equal(rescue.selfDebtItems[0].purchasePrice,999.99);assert.deepEqual(rescue.snapshots,fixture.snapshots);
-  await failed.page.evaluate(()=>window.__fileTest.failWrite=false);await failed.page.getByRole('button',{name:'Save recovery to new file',exact:true}).click();await failed.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();assert.deepEqual(JSON.parse(await disk(failed.page,'recovered.json')),rescue);assert.equal(await failed.raw(),failedRaw);await failed.close();pass('failed purchase write keeps intended precise rescue, Save As actual file verified and original unchanged');
+  await failed.page.evaluate(()=>window.__fileTest.failWrite=false);await failed.page.getByRole('button',{name:'Save recovery to new file',exact:true}).click();await openSavedRecovery(failed.page);await failed.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();assert.deepEqual(JSON.parse(await disk(failed.page,'recovered.json')),rescue);assert.equal(await failed.raw(),failedRaw);await failed.close();pass('failed purchase write keeps intended precise rescue, Save As actual file verified and original unchanged');
   assert.deepEqual(errors,[]);console.log('Financial forms: 12 scenario groups passed.');
 } finally {await browser.close();await server.close();}

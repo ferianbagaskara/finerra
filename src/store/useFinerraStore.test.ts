@@ -277,7 +277,7 @@ describe('useFinerraStore', () => {
       /paused/i,
     );
 
-    // Granted persisted handle auto-resumes with zero writes on boot
+    // Even granted shared handles require explicit Open at startup (zero writes).
     const grantedKv = createMemoryKvStore();
     const grantedData = makeTestData(9);
     const grantedMock = createMockHandle(grantedData, 'granted');
@@ -304,8 +304,11 @@ describe('useFinerraStore', () => {
       today: () => '2026-12-22',
     });
     await grantedStore.getState().hydrateStorage();
+    expect(grantedStore.getState().isDocumentOpen).toBe(false);
+    expect(grantedStore.getState().fileHandle).toBe(grantedMock.handle);
+    await grantedStore.getState().openLocalFile();
     expect(grantedStore.getState().isDocumentOpen).toBe(true);
-    expect(grantedStore.getState().activeTab).toBe('wealth');
+    expect(grantedStore.getState().activeTab).toBe('overview');
     expect(grantedStore.getState().data.meta.revision).toBe(9);
     expect(grantedStore.getState().lastSyncedRaw).toBe(
       JSON.stringify(grantedData, null, 2),
@@ -1090,6 +1093,8 @@ describe('useFinerraStore', () => {
       await store.getState().hydrateStorage();
       expect(store.getState().isDocumentOpen).toBe(false);
       expect(await store.getState().saveAsNewLocalFile()).toBe(true);
+      expect(store.getState().isDocumentOpen).toBe(false);
+      expect(store.getState().isSwitchingDocument).toBe(true);
       expect(mock.getDiskData()).toEqual(rawOriginal.data);
       expect(await kv.get(FALLBACK_WORKING_COPY_KEY)).toBeUndefined();
       expect(await kv.get(RECOVERY_ARCHIVE_KEY)).toEqual([rawOriginal]);

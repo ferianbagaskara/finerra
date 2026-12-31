@@ -42,3 +42,5 @@ Before changing any origin, coordinate each app's migration separately:
 3. Close old sessions and wait for external sync/transfer to finish. Open the intended latest file on the new origin with the normal native picker. Browser permissions, preferences, recovery and IndexedDB/Cache Storage **do not migrate automatically** merely because the hostname changes.
 4. Verify unchanged file bytes on open, expected displayed values/IDs/revision/precision, one synthetic intended save/readback and new-origin recovery; retain the old copies. Keep the old origin reachable for recovery during the grace period. A premature redirect can strand origin-local recovery before users download it.
 5. Only after the owner reviews migration evidence and backup availability consider the redirect/cutover. Do not clear origin storage or write one app's recovery into another app's file.
+
+For startup/base/welcome releases, complete [the portable deployment checklist](PORTABLE_DEPLOYMENT.md), including the exact previous installed-PWA transition. Keep the retirement sw.js endpoint indefinitely; do not remove it as an unused artifact.

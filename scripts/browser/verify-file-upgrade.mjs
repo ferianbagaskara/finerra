@@ -1,3 +1,5 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 // Optional exact previous-build upgrade check. Supply FINERRA_PREVIOUS_DIST from
 // the previous public-main build; no network fetch or production user data.
 import assert from 'node:assert/strict';
@@ -106,7 +108,7 @@ try {
   assert.equal(record.data.meta.currency, 'USD');
   assert(previous);
   served = path.resolve('dist');
-  await page.reload();
+  await reloadAndOpenFile(page);
   await page
     .getByRole('heading', { name: 'Recovery copy', exact: true })
     .waitFor();
@@ -125,6 +127,7 @@ try {
   await page
     .getByRole('button', { name: 'Save recovery to new file', exact: true })
     .click();
+  await openSavedRecovery(page);
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   assert.deepEqual(JSON.parse(await disk(page, 'recovered.json')), record.data);
   assert.deepEqual(await kv(page, 'finerra:recovery-archive:v1'), [record]);

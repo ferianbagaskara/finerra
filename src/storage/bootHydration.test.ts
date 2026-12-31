@@ -94,8 +94,8 @@ describe('Finerra-scoped recovery & sibling-app isolation', () => {
 
     expect(isFinerraCacheName('finerra-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
     expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
-    expect(isFinerraCacheName('finerra-runtime')).toBe(true);
-    expect(isFinerraCacheName('finerra')).toBe(true);
+    expect(isFinerraCacheName('finerra-runtime')).toBe(false);
+    expect(isFinerraCacheName('finerra')).toBe(false);
     expect(isFinerraCacheName('gimme-cache-v1')).toBe(false);
     expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/gimme/')).toBe(false);
     // Strict ownership: never match unrelated sibling caches that only contain 'finerra' as a substring
@@ -106,8 +106,8 @@ describe('Finerra-scoped recovery & sibling-app isolation', () => {
 
     const origin = 'https://ferianbagaskara.github.io';
     expect(isFinerraServiceWorkerScope(`${origin}/finerra/`, origin)).toBe(true);
-    expect(isFinerraServiceWorkerScope(`${origin}/finerra`, origin)).toBe(true);
-    expect(isFinerraServiceWorkerScope(`${origin}/finerra/sub/`, origin)).toBe(true);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra`, origin)).toBe(false);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra/sub/`, origin)).toBe(false);
     expect(isFinerraServiceWorkerScope(`${origin}/gimme/`, origin)).toBe(false);
     expect(isFinerraServiceWorkerScope(`${origin}/`, origin)).toBe(false);
     expect(isFinerraServiceWorkerScope('https://other.example/finerra/', origin)).toBe(false);
@@ -217,7 +217,7 @@ describe('Finerra-scoped recovery & sibling-app isolation', () => {
       keys: async () => ['finerra-v1', 'gimme-v1'],
       delete: async () => true,
     });
-    expect(deleted).toEqual(['finerra-v1']);
+    expect(deleted).toEqual([]); // Unqualified names cannot prove scope ownership.
   });
 });
 

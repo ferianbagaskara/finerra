@@ -1,3 +1,5 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -196,7 +198,7 @@ try {
     'USD',
   );
   assert.equal(await kv(page, 'finerra:fallback-working-copy:v1'), undefined);
-  await page.reload();
+  await reloadAndOpenFile(page);
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.__writes), 0);
   mark(
@@ -235,6 +237,7 @@ try {
   await page
     .getByRole('button', { name: 'Save recovery to new file', exact: true })
     .click();
+  await openSavedRecovery(page);
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   assert.equal(
     JSON.parse(await disk(page, 'recovered.json')).meta.currency,
@@ -265,7 +268,7 @@ try {
       savedAt: 'old',
       reason: 'old',
     });
-    await page.reload();
+    await reloadAndOpenFile(page);
     await page
       .getByRole('heading', { name: 'Recovery copy', exact: true })
       .waitFor();
@@ -278,6 +281,7 @@ try {
     await page
       .getByRole('button', { name: 'Save recovery to new file', exact: true })
       .click();
+    await openSavedRecovery(page);
     await page
       .getByRole('heading', { name: 'Overview', exact: true })
       .waitFor();
@@ -303,7 +307,7 @@ try {
   await fail.page
     .getByRole('heading', { name: 'Recovery copy', exact: true })
     .waitFor();
-  await fail.page.reload();
+  await reloadAndOpenFile(fail.page);
   await fail.page
     .getByRole('heading', { name: 'Recovery copy', exact: true })
     .waitFor();

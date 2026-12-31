@@ -1,3 +1,5 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -86,7 +88,9 @@ async function measure(p) {
   check(data.currencyBeforeCreate,prefix+' currency before Create');near(data.currencyRow.y-data.open.rect.bottom,8,prefix+' Open/currency gap');near(data.create.rect.y-data.currencyRow.bottom,8,prefix+' currency/Create gap');if(!desktop)eq(data.currencyFont,'16px',prefix+' mobile currency select');
   check(data.demoSection&&data.privacy,prefix+' separated demo/privacy sections');
   if(data.demoHelp){near(data.demoHelp.rect.y-data.demo.rect.bottom,8,prefix+' demo help gap');eq(data.demoHelp.font,'14px',prefix+' demo help font');eq(data.demoHelp.line,'21px',prefix+' demo help line');}
-  if(data.demoSection&&data.privacy){for(const section of [data.demoSection,data.privacy]){eq(section.borderWidth,'1px',prefix+' section divider');eq(section.borderColor,data.card.borderColor,prefix+' subtle divider');near(section.marginTop,20,prefix+' section margin');near(section.padding,16,prefix+' section padding');}eq(data.privacy.font,'14px',prefix+' privacy font');eq(data.privacy.line,'21px',prefix+' privacy line');eq(data.privacy.align,'left',prefix+' privacy alignment');near(data.privacyIcon?.w??0,16,prefix+' drive icon');near(data.privacySecond?.marginTop??-1,4,prefix+' privacy paragraphs gap');}
+  if(data.demoSection&&data.privacy){const section=data.privacy;eq(section.borderWidth,'1px',prefix+' privacy divider');eq(section.borderColor,data.card.borderColor,prefix+' subtle divider');near(section.marginTop,20,prefix+' section margin');near(section.padding,16,prefix+' section padding');eq(data.privacy.font,'14px',prefix+' privacy font');eq(data.privacy.line,'21px',prefix+' privacy line');eq(data.privacy.align,'left',prefix+' privacy alignment');near(data.privacyIcon?.w??0,16,prefix+' drive icon');near(data.privacySecond?.marginTop??-1,4,prefix+' privacy paragraphs gap');eq(data.demoSection.borderWidth,'0px',prefix+' no separate demo divider');near(data.demo.rect.y-data.create.rect.bottom,8,prefix+' Create/demo gap');}
+  assert.equal(await card.locator('button').count(),3,prefix+' exactly three normal actions');
+
   check(data.scrollWidth<=width,prefix+' no horizontal page overflow');
   const available=height-data.header.rect.h-2*outer;
   if(data.card.rect.h<=available)near(data.card.rect.y+data.card.rect.h/2,data.header.rect.h+(height-data.header.rect.h)/2,prefix+' safe centered');
@@ -119,7 +123,7 @@ try {
   const coarse=await profile({width:1024,height:768,touch:true,lang:'id'});await measure(coarse);if(!baseline)await settingsKeyboard(coarse);await coarse.close();
   const recovery=await profile({width:320,height:480,theme:'dark',lang:'en'});
   const legacy={data:fixture,fileName:'very-long-synthetic-portable-recovery-filename-for-a-safe-scroll-check.json',isDirty:true,lastSavedAt:'2026-12-28T00:00:00Z'};
-  await kv(recovery.page,'finerra:fallback-working-copy:v1',legacy);await recovery.page.reload();
+  await kv(recovery.page,'finerra:fallback-working-copy:v1',legacy);await reloadAndOpenFile(recovery.page);
   await recovery.page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();await recovery.page.evaluate(()=>document.fonts.ready);
   const recoveryCard=recovery.page.locator('main > section').first(), recoveryBox=await recoveryCard.boundingBox();
   check(recoveryBox.y>=76&&recoveryBox.x>=0,'Overflow recovery card starts below header, never clips top');
@@ -129,15 +133,14 @@ try {
     return {padding:getComputedStyle(section).paddingTop,title:getComputedStyle(title).fontSize,titleLine:getComputedStyle(title).lineHeight,body:getComputedStyle(body).fontSize,bodyLine:getComputedStyle(body).lineHeight};
   });
   for (const [key,want] of Object.entries({padding:'16px',title:'16px',titleLine:'22px',body:'14px',bodyLine:'21px'}))eq(recoveryStyle[key],want,'recovery '+key);
-  const recoveryHeading=await recovery.page.getByRole('heading',{name:'Recovery copy',exact:true}).boundingBox(), recoveryOpen=await recovery.page.getByRole('button',{name:recovery.n.open,exact:true}).boundingBox();
-  assert(recoveryHeading.y<recoveryOpen.y,'Recovery severity stays before Open/Create');
+  assert.equal(await recovery.page.getByRole('button',{name:recovery.n.open,exact:true}).count(),0,'Rescue is separate from normal welcome');
   if(screenshots)await recovery.page.screenshot({path:`${screenshots}/recovery-320-dark.png`,fullPage:true});
   if(!baseline) {
     for(const btn of await recoveryCard.locator('button:visible:not(:disabled)').all()){await btn.scrollIntoViewIfNeeded();const box=await btn.boundingBox();assert(box.x>=0&&box.x+box.width<=321&&box.y>=-1&&box.y+box.height<=481);}
     const recoveryRaw=await downloadText(recovery.page,recovery.page.getByRole('button',{name:'Download recovery JSON',exact:true}));
     assert.deepEqual(JSON.parse(recoveryRaw),fixture);assert.equal(await recovery.page.evaluate(()=>window.__writes),0);
     assert.deepEqual(await kv(recovery.page,'finerra:fallback-working-copy:v1'),legacy);
-    await recovery.page.getByRole('button',{name:'Save recovery to new file',exact:true}).click();await recovery.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await recovery.page.getByRole('button',{name:'Save recovery to new file',exact:true}).click();await openSavedRecovery(recovery.page);await recovery.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     assert.deepEqual(JSON.parse(await disk(recovery.page,'recovered.json')),fixture);
     assert.equal(await recovery.page.evaluate(()=>window.__writes),1);
     mark('short recovery remains first; exact downloaded and verified new file');
@@ -146,15 +149,15 @@ try {
 
   if(!baseline) {
     const active=await profile();
-    const example=JSON.parse(await downloadText(active.page,active.page.getByRole('button',{name:'Download example data to test-drive',exact:true})));
-    assert.equal(example.schemaVersion,2);assert.equal(example.selfPlanItems.length,3);assert(example.accounts.length>0);assert.equal(await active.page.evaluate(()=>window.__writes),0);
     const selection=active.page.locator('main select');await selection.selectOption('USD');
     await active.page.getByRole('button',{name:active.n.create,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     const raw=await disk(active.page,'recovered.json');assert.equal(JSON.parse(raw).meta.currency,'USD');assert.equal(await active.page.evaluate(()=>window.__writes),1);
     await active.page.getByRole('button',{name:/File status and actions/}).click();await active.page.getByRole('button',{name:'Close / Switch file',exact:true}).click();
     const switchTitle=active.page.getByRole('heading',{name:active.n.switch,exact:true});await switchTitle.and(active.page.locator(':focus')).waitFor();
-    await active.page.getByRole('button',{name:active.n.resume,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
-    assert.equal(await disk(active.page,'recovered.json'),raw);assert.equal(await active.page.evaluate(()=>window.__writes),1);await active.close();mark('example download, currency choice, real Create, close/switch focus and zero-write resume');
+    assert.equal(await active.page.getByRole('button',{name:active.n.resume,exact:true}).count(),0);
+    await active.page.evaluate(()=>window.__fileTest.chosen='recovered.json');
+    await active.page.getByRole('button',{name:active.n.open,exact:true}).click();await active.page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    assert.equal(await disk(active.page,'recovered.json'),raw);assert.equal(await active.page.evaluate(()=>window.__writes),1);await active.close();mark('currency choice, real Create, close/switch focus and explicit zero-write reopen');
 
     const open=await profile();const initial=JSON.stringify(fixture,null,2);await openFile(open.page,initial,'portable-welcome.json');
     assert.equal(await disk(open.page,'portable-welcome.json'),initial);assert.equal(await open.page.evaluate(()=>window.__writes),0);await open.close();mark('actual Open existing file preserves exact bytes');

@@ -2,6 +2,14 @@ import type { TranslationDict } from './en';
 
 export const id: TranslationDict = {
   fileOnly: {
+    recoverySaved: (name: string) => `Pemulihan tersimpan ke ${name}. Buka file tersebut untuk mengedit.`,
+    rescueArchiveTitle: 'Ekspor salinan sebelumnya',
+    rescueArchiveHelp: 'Browser ini tidak dapat mengedit file lokal. Unduh salinan yang diperlukan, lalu buka di browser yang didukung. Tidak ada data yang dihapus.',
+    rescueArchiveAcknowledge: 'Saya memahami salinan ini tetap di browser ini dan tidak disinkronkan ke perangkat lain.',
+    rescueTitle: 'Lindungi data yang belum tersimpan',
+    rescueHelp: 'Salinan sebelumnya perlu diperiksa sebelum membuka file lain. Ini pengamanan data, bukan salinan browser yang dapat diedit.',
+    rescueAcknowledge: 'Saya memahami salinan ini belum pasti tersimpan ke file. Tetap simpan salinannya saat saya memilih file.',
+    backToWelcome: 'Kembali ke halaman awal',
     "recoveryTitle": "Salinan pemulihan",
     "recoveryHelp": "Penyimpanan file belum terkonfirmasi. Pengeditan dijeda. Unduh cadangan atau simpan pemulihan ke file kosong baru.",
     "downloadRecovery": "Unduh JSON pemulihan",
@@ -20,7 +28,7 @@ export const id: TranslationDict = {
     confirmDateChange: 'Muat tanggal lain dan buang nilai yang belum disimpan dalam formulir ini?', loadDate: 'Muat tanggal', keepEditing: 'Lanjutkan mengedit',
     tryDemo: 'Coba demo', demoTitle: 'Demo hanya-baca', exitDemo: 'Keluar demo',
     demoDescription: 'Data contoh saja. File dan salinan pemulihan Anda tidak berubah. Pengeditan dinonaktifkan.',
-    demoUnavailable: 'Browser tidak dapat memisahkan demo saat halaman dimuat ulang. Anda dapat mengunduh data contoh.',
+    demoUnavailable: 'Browser tidak dapat memisahkan demo saat halaman dimuat ulang. Izinkan penyimpanan sesi browser atau coba browser yang didukung.',
     tierHelp: { full_liquid: 'Uang yang bisa langsung digunakan, seperti uang tunai atau saldo bank.', semi_liquid: 'Aset yang cukup mudah dijual atau dicairkan, seperti reksa dana atau investasi tercatat.', non_liquid: 'Uang atau aset yang terkunci atau perlu waktu untuk dicairkan, seperti deposito atau properti.' },
     optionalDetails: 'Detail opsional', balanceHistory: 'Riwayat saldo',
     latestBalance: (date: string) => `Saldo terakhir dicatat: ${date}`,
@@ -112,7 +120,7 @@ export const id: TranslationDict = {
     newFileCurrency: 'Mata uang untuk file baru',
     welcomeDemoHelp: 'Jelajahi aplikasi tanpa mengubah data Anda.',
     welcomeDataPrivacy: 'Data Anda tetap di file JSON. Tanpa akun atau sinkronisasi otomatis.',
-    welcomeTransferHelp: 'Untuk melanjutkan di perangkat lain, pindahkan file terbaru atau tunggu sinkronisasi cloud selesai. Penyimpanan browser hanya untuk pemulihan.',
+    welcomeTransferHelp: 'Untuk melanjutkan di perangkat lain, pindahkan file terbaru atau tunggu sinkronisasi cloud selesai.',
     title: 'Kekayaan dan rencana pembelian Anda',
     switchTitle: 'Tutup atau ganti file',
     subtitleBefore: 'Finerra mencatat kekayaan dan self-debt langsung dalam satu file ',
