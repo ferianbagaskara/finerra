@@ -116,3 +116,7 @@ and physical-device checks. The large fixture is a correctness smoke, not a
 flaky timing budget; `npm run benchmark:local` is optional diagnostics.
 
 Reference: [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+
+## Portable-entry and retired-worker gate
+`npm run verify:portable-boot` checks the identical production artifact at `/` and `/finerra/`, desktop/mobile and light/dark, all three file/demo actions, explicit switch, writable-file reopen, CSP and sibling-root-worker isolation. It is included in `verify:browser`.
+For a release changing startup/worker logic, also build the exact previous production commit in a separate checkout and run `FINERRA_PREVIOUS_DIST=/absolute/old/dist npm run verify:portable-boot`. This must install the original generated Workbox worker before switching the same HTTP origin to the candidate, preserve original JSON/recovery/settings and sibling workers/caches, and verify no forced reload. Do not replace this with a synthetic worker or claim the upgrade check ran when the environment variable was omitted.

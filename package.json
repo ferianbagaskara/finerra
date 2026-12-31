@@ -11,7 +11,7 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview",
-    "verify:browser": "node scripts/browser/verify-browser.mjs && node scripts/browser/verify-ux.mjs && node scripts/browser/verify-task-comfort.mjs && node scripts/browser/verify-file-only.mjs && node scripts/browser/verify-erra.mjs && node scripts/browser/verify-border-roles.mjs && node scripts/browser/verify-bulk-balances.mjs && node scripts/browser/verify-inline-snapshot.mjs && node scripts/browser/verify-portability.mjs && node scripts/browser/verify-welcome.mjs && node scripts/browser/verify-financial-forms.mjs && node scripts/browser/verify-self-plan.mjs && node scripts/bench/benchmark-local.mjs --smoke",
+    "verify:browser": "node scripts/browser/verify-browser.mjs && node scripts/browser/verify-ux.mjs && node scripts/browser/verify-task-comfort.mjs && node scripts/browser/verify-file-only.mjs && node scripts/browser/verify-erra.mjs && node scripts/browser/verify-border-roles.mjs && node scripts/browser/verify-bulk-balances.mjs && node scripts/browser/verify-inline-snapshot.mjs && node scripts/browser/verify-portability.mjs && node scripts/browser/verify-welcome.mjs && node scripts/browser/verify-financial-forms.mjs && node scripts/browser/verify-self-plan.mjs && node scripts/bench/benchmark-local.mjs --smoke && npm run verify:portable-boot",
     "verify:self-plan": "node scripts/browser/verify-self-plan.mjs",
     "verify:self-plan-upgrade": "node scripts/browser/verify-self-plan-upgrade.mjs",
     "verify:ux": "node scripts/browser/verify-ux.mjs",
@@ -24,7 +24,8 @@
     "benchmark:local": "node scripts/bench/benchmark-engine.mjs && node scripts/bench/benchmark-local.mjs",
     "verify:compat": "node scripts/browser/verify-compatibility.mjs",
     "verify:a11y": "node scripts/browser/a11y.mjs",
-    "verify:a11y:axe": "node scripts/browser/a11y-axe.mjs"
+    "verify:a11y:axe": "node scripts/browser/a11y-axe.mjs",
+    "verify:portable-boot": "node scripts/browser/verify-portable-boot.mjs"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.2.5",
@@ -46,7 +47,6 @@
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
-    "vite-plugin-pwa": "^1.0.0",
     "vitest": "^5.1.2"
   },
   "packageManager": "npm@10.9.9"

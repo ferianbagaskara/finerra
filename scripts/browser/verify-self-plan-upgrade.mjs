@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 // Exercise a real previous build (not a simulated schema-only downgrade) on
 // the same browser profile and exact native-like file bytes.
 import assert from 'node:assert/strict';
@@ -48,7 +49,7 @@ try {
   assert.equal(oldData.selfDebtItems[0].purchasePrice,fixture.selfDebtItems[0].purchasePrice);
   assert.deepEqual(oldData.snapshots,fixture.snapshots);
   served=path.resolve('dist');
-  await page.reload();
+  await reloadAndOpenFile(page);
   await page.getByRole('heading',{name:'Self-Debt',exact:true}).waitFor();
   await navigateTab(page,'Self-Plan');
   assert.equal(await disk(page),oldEdited);
@@ -61,7 +62,7 @@ try {
   assert.equal(v2.schemaVersion,2);assert.equal(v2.selfPlanItems.length,1);
   assert.deepEqual(v2.accounts,oldData.accounts);assert.deepEqual(v2.snapshots,oldData.snapshots);assert.deepEqual(v2.selfDebtItems,oldData.selfDebtItems);assert.deepEqual(v2.extension,oldData.extension);
   // Old build must fail closed (including previously stored linked handle).
-  served=path.resolve(old);await page.reload();
+  served=path.resolve(old);await reloadAndOpenFile(page);
   await page.getByRole('button',{name:'Try demo',exact:true}).waitFor();
   assert.equal(await page.locator('nav:visible').count(),0);
   assert.equal(await disk(page),v2Raw);assert.equal(await page.evaluate(()=>window.__writes),0);
@@ -69,7 +70,7 @@ try {
   await page.getByRole('button',{name:'Open existing file',exact:true}).click();
   await page.getByRole('alert').filter({hasText:/schemaVersion 1|unsupported/i}).waitFor();
   assert.equal(await disk(page),v2Raw);assert.equal(await page.evaluate(()=>window.__writes),0);
-  served=path.resolve('dist');await page.reload();
+  served=path.resolve('dist');await reloadAndOpenFile(page);
   // The downgrade may have removed the remembered route, not the document.
   if(await page.getByRole('button',{name:'Try demo',exact:true}).isVisible())await page.getByRole('button',{name:'Open existing file',exact:true}).click();
   await page.locator('nav:visible').waitFor();

@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -151,6 +152,6 @@ try {
     check(await disk(p2.page,'a11y-recovery.json')===raw,'failed write keeps exact original');const rescue=JSON.parse(await downloadText(p2.page,p2.page.getByRole('button',{name:'Download recovery JSON',exact:true})));check(rescue.selfDebtItems[0].purchasePrice===55.55,'explicit rescue retains intended edit');
     console.log('[PASS] persistent saving/error announcement and real recovery download without false save');
   }finally{await p2.close();}
-  const u=await make({supported:false,lang:'id'});try{await skip(u);check(await u.page.getByRole('button',{name:'Buka file yang ada'}).isDisabled(),'unsupported browser open disabled');await kv(u.page,'finerra:fallback-working-copy:v1',{data:fixture,fileName:'rescue.json',isDirty:true,lastSavedAt:'2026-12-28T00:00:00Z'});await u.page.reload();await u.page.getByRole('heading',{name:'Salinan pemulihan',exact:true}).waitFor();check(await u.page.getByRole('button',{name:'Simpan pemulihan ke file baru'}).count()===0,'unsupported recovery no edit path');console.log('[PASS] localized unsupported/recovery remains truthful');}finally{await u.close();}
+  const u=await make({supported:false,lang:'id'});try{await skip(u);check(await u.page.getByRole('button',{name:'Buka file yang ada'}).isDisabled(),'unsupported browser open disabled');await kv(u.page,'finerra:fallback-working-copy:v1',{data:fixture,fileName:'rescue.json',isDirty:true,lastSavedAt:'2026-12-28T00:00:00Z'});await reloadAndOpenFile(u.page);await u.page.getByRole('heading',{name:'Salinan pemulihan',exact:true}).waitFor();check(await u.page.getByRole('button',{name:'Simpan pemulihan ke file baru'}).count()===0,'unsupported recovery no edit path');console.log('[PASS] localized unsupported/recovery remains truthful');}finally{await u.close();}
   assert.deepEqual(errors,[]);console.log(`Accessibility: ${assertions} deterministic assertions passed; no page/CSP/outbound errors.`);
 }finally{await browser.close();await server.close();}

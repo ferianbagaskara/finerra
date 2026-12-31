@@ -5,12 +5,10 @@ import {
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
-import { createExampleFinanceData } from '../engine/exampleData';
-import { downloadFinerraJsonBackup } from '../storage/csvExport';
 import { formatFinerraFileError } from '../storage/fileSystem';
 import { isPersistentKvAvailable } from '../storage/kv';
 import { isDemoCopyUnsafe } from '../store/demo';
-import { canEditFile, useFinerraStore } from '../store/useFinerraStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { FinerraLogo } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
@@ -57,6 +55,12 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  useEffect(() => {
+    setAcknowledged(false);
+    setUnderstood(false);
+  }, [state.workingCopyRaw, state.workingCopyVersion, state.preservedIncompatibleData, state.legacyRecoverableCopy]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (state.isSwitchingDocument) headingRef.current?.focus();
@@ -69,6 +73,8 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
     state.hasUnpersistedEdits ||
     state.diskWriteError !== null ||
     state.conflict !== null;
+  const archiveOnly = !recovery && !state.preservedIncompatibleData && !state.legacyRecoverableCopy && !supported && state.recoveryArchives.length > 0;
+  const rescue = !acknowledged && (recovery || state.preservedIncompatibleData !== null || state.legacyRecoverableCopy !== null || archiveOnly);
   const unsafeDemo = isDemoCopyUnsafe(
     state.isDirty,
     state.hasUnpersistedEdits,
@@ -94,9 +100,9 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
       <section aria-labelledby="connection-gate-title" className="erra-welcome-card">
         <div className="erra-welcome-intro">
           <h1 ref={headingRef} tabIndex={-1} id="connection-gate-title">
-            {state.isSwitchingDocument ? t.gate.switchTitle : t.gate.title}
+            {rescue ? (archiveOnly ? t.fileOnly.rescueArchiveTitle : t.fileOnly.rescueTitle) : state.isSwitchingDocument ? t.gate.switchTitle : t.gate.title}
           </h1>
-          <p>{t.fileOnly.fileHelp}</p>
+          <p>{rescue ? (archiveOnly ? t.fileOnly.rescueArchiveHelp : t.fileOnly.rescueHelp) : t.fileOnly.fileHelp}</p>
         </div>
         {!supported && (
           <p
@@ -114,6 +120,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             {error ?? state.bootNotice}
           </p>
         )}
+        {rescue && <>
         {recovery && (
           <section
             aria-label={t.fileOnly.recoveryTitle}
@@ -165,28 +172,6 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             </div>
           </section>
         )}
-        {!recovery && state.fileHandle && (
-          <div className="erra-welcome-state">
-            <p className="mb-3 break-words">{state.fileName}</p>
-            <button
-              className={button}
-              disabled={blocked || !supported}
-              onClick={() =>
-                void act(() =>
-                  canEditFile({ ...state, isDocumentOpen: true })
-                    ? state.resumeCurrentDocument()
-                    : state.regrantFilePermission(),
-                )
-              }
-            >
-              {state.newerDiskFile
-                ? t.fileOnly.reload
-                : state.fileConnectionStatus === 'needs_permission'
-                  ? t.fileOnly.reconnect
-                  : t.gate.continueWithFile}
-            </button>
-          </div>
-        )}
         {state.preservedIncompatibleData && (
           <div className="erra-welcome-extra">
             <button
@@ -234,10 +219,22 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             </div>
           </details>
         )}
+        <div className="erra-welcome-extra">
+          {unsafeDemo && <p role="status" className="mb-3 text-[14px] leading-[21px]">{t.comfort.temporaryCopyHelp}</p>}
+          <label className="flex min-h-11 items-start gap-3 text-[14px] leading-[21px]">
+            <input type="checkbox" className="mt-1 shrink-0" checked={understood} onChange={e => setUnderstood(e.target.checked)} />
+            <span>{archiveOnly ? t.fileOnly.rescueArchiveAcknowledge : t.fileOnly.rescueAcknowledge}</span>
+          </label>
+          <button type="button" className={button} disabled={blocked || !understood || unsafeDemo} onClick={() => { setAcknowledged(true); requestAnimationFrame(() => headingRef.current?.focus()); }}>
+            {t.fileOnly.backToWelcome}
+          </button>
+        </div>
+        </>}
+        {!rescue && <>
         <div className="erra-welcome-actions">
           <button
             type="button"
-            className={recovery ? button : `${button} erra-welcome-primary`}
+            className={`${button} erra-welcome-primary`}
             disabled={blocked || !supported}
             onClick={() => void act(state.openLocalFile)}
           >
@@ -267,8 +264,6 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             <FilePlus size={16} aria-hidden="true" className="shrink-0" />
             {t.gate.createNew}
           </button>
-        </div>
-        <div className="erra-welcome-divider" data-welcome-section="demo">
           <button
             type="button"
             className={button}
@@ -280,23 +275,11 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             <Play size={16} aria-hidden="true" className="shrink-0" />
             {t.comfort.tryDemo}
           </button>
+        </div>
+        <div data-welcome-section="demo">
           <p className="erra-welcome-help">{t.gate.welcomeDemoHelp}</p>
           {unsafeDemo && <p className="erra-welcome-help">{t.comfort.demoNeedsBackup}</p>}
-          <button
-            type="button"
-            className="erra-welcome-link"
-            disabled={blocked}
-            onClick={() =>
-              void act(() =>
-                downloadFinerraJsonBackup(createExampleFinanceData(), {
-                  filename: 'example-finance-data.json',
-                }),
-              )
-            }
-          >
-            <Download size={16} aria-hidden="true" className="shrink-0" />
-            <span>{t.gate.downloadExample}</span>
-          </button>
+
         </div>
         <div className="erra-welcome-divider erra-welcome-privacy" data-welcome-section="privacy">
           <HardDrive size={16} aria-hidden="true" className="shrink-0" />
@@ -305,6 +288,7 @@ export const ConnectionGate: React.FC<{ onTryDemo: () => boolean }> = ({
             <p className="erra-welcome-help">{t.gate.welcomeTransferHelp}</p>
           </div>
         </div>
+        </>}
       </section>
     </WelcomeFrame>
   );

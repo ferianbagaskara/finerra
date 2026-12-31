@@ -21,7 +21,7 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
 
 ## 3. Hard Invariants (Never Violate)
 1. **Zero Network Traffic & Strict CSP:** Never add `fetch()`, analytics, remote fonts, CDNs, or backend SDKs. Enforce CSP `connect-src 'none'`, `font-src 'self'`, and `script-src 'self'` (no `'unsafe-eval'`) via `<meta http-equiv="Content-Security-Policy">` in `index.html`. Emit font assets as files (`build.assetsInlineLimit: 0`) and keep Zod `z.config({ jitless: true })` configured before schemas are constructed.
-2. **GitHub Pages Subpath Config:** Repository name is `finerra` (deployed to `https://ferianbagaskara.github.io/finerra/`). Always configure `base: '/finerra/'` in `vite.config.ts` and matching `/finerra/` `start_url`/`scope` in `vite-plugin-pwa`.
+2. **Portable static deployment:** Keep Vite `base: './'`, self-hosted relative assets and the three-action welcome. Before changing boot, cache cleanup or welcome handoff, read `docs/PORTABLE_DEPLOYMENT.md` and run its root/prefix and exact-old-worker checks. Retain `public/sw.js` as the permanent narrowly scoped retirement endpoint; it does not install a new PWA. Keep existing raw-data guards and the separate exceptional rescue.
 3. **Archetype 1 Stack Rules:**
    - **Tailwind CSS v4 only:** Configure via `@tailwindcss/vite` and `@theme` in `src/styles/index.css`. Never create `tailwind.config.js`, `postcss.config.js`, or install Tailwind v3 plugins.
    - **Recharts v3+:** Pin `recharts` `^3.0.0`. Always wrap `ResponsiveContainer` inside a parent with an explicit pixel height (`h-[240px]`, `h-[280px]`) to prevent zero-height collapse.

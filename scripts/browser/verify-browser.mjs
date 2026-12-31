@@ -1,3 +1,5 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
+import { openSavedRecovery } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
@@ -155,7 +157,7 @@ const executablePath = resolveChromiumPath();
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const rawUrl = server.resolvedUrls.local[0];
 const url = stripAnsi(rawUrl);
-assert(url.endsWith('/finerra/'), `Expected /finerra/ preview URL, got ${url}`);
+assert(new URL(url).pathname === '/', `Expected portable root preview URL, got ${url}`);
 
 const browser = await chromium.launch({
   ...(executablePath ? { executablePath } : {}),
@@ -513,7 +515,7 @@ try {
   // 6. Refresh / Resume & Last Tab + Close / Switch flow
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Self-Debt', exact: true }).click();
   await page.getByRole('heading', { name: 'Self-Debt', exact: true }).waitFor();
-  await page.reload();
+  await reloadAndOpenFile(page);
   await page.getByRole('heading', { name: 'Self-Debt', exact: true }).waitFor();
   assert.equal(page.url(), url, 'Reload must keep clean base URL');
   assert.equal(await page.title(), 'Self-Debt · Finerra');
@@ -523,8 +525,9 @@ try {
   const switchH1 = page.getByRole('heading', { name: /Close or switch file/i });
   await switchH1.waitFor();
   await switchH1.and(page.locator(':focus')).waitFor();
-  await page.getByRole('button', { name: /Continue with this file/i }).click();
-  await page.getByRole('heading', { name: 'Self-Debt', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /Continue with this file/i }).count(), 0);
+  await chooseFile(page, undefined, 'finance-data.json');
+  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   mark('refresh-resume-last-tab-and-switch-flow');
 
   // 7. Same-browser upgrade (legacy schemaVersion 1 missing meta.currency) + sibling storage isolation + corrupted cache
@@ -552,13 +555,14 @@ try {
     lastSavedAt: '2026-01-10T00:00:00.000Z',
   });
   const legacyBefore = await readFallbackRecord(page);
-  await page.reload();
+  await reloadAndOpenFile(page);
   await page.getByRole('heading', { name: 'Recovery copy', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Self-Debt', exact: true }).count(), 0);
   assert.deepEqual(await readFallbackRecord(page), legacyBefore, 'Legacy envelope remains byte-for-byte recoverable before choice');
   const legacyDownload = await downloadText(page, page.getByRole('button', { name: 'Download recovery JSON', exact: true }));
   assert.equal(JSON.parse(legacyDownload).legacyTag, 'preserve-v1');
   await page.getByRole('button', { name: 'Save recovery to new file', exact: true }).click();
+  await openSavedRecovery(page);
   await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   await page.locator('nav[aria-label="Primary navigation"]').getByRole('button', { name: 'Wealth', exact: true }).click();
   await page.getByText('Legacy Bank').waitFor();
@@ -575,8 +579,8 @@ try {
     isDirty: true,
     fileName: 'future.json',
   });
-  await page.reload();
-  await page.getByRole('heading', { name: /Your wealth and purchase plans/i }).waitFor();
+  await reloadAndOpenFile(page);
+  await page.getByRole('heading', { name: 'Protect your unsaved data', exact: true }).waitFor();
   await page.getByRole('button', { name: /Export preserved data/i }).waitFor();
   const corruptBefore = await readFallbackRecord(page);
   const corruptDownload = await downloadText(page, page.getByRole('button', { name: /Export preserved data/i }));
@@ -646,12 +650,12 @@ try {
       await sc.put(new Request(`${location.origin}/gimme-test`), new Response('ok'));
       const ss = await caches.open('sibling-finerra-notes');
       await ss.put(new Request(`${location.origin}/sibling-finerra-test`), new Response('ok'));
-      const fc = await caches.open('finerra-test-cache');
+      const fc = await caches.open('finerra-precache-v2-' + location.href);
       await fc.put(new Request(`${location.origin}/finerra-test`), new Response('ok'));
     }
   });
   await bootPage.route('**/assets/*.js', (route) => route.abort());
-  await bootPage.reload();
+  await reloadAndOpenFile(bootPage);
   const refreshBtn = bootPage.locator('#finerra-boot-refresh-cache');
   await refreshBtn.waitFor({ state: 'visible', timeout: 8000 });
   await bootPage.unroute('**/assets/*.js');
@@ -666,7 +670,7 @@ try {
       gimmeSession: sessionStorage.getItem('gimme-session'),
     };
   });
-  assert(!afterRecovery.cacheKeys.includes('finerra-test-cache'), 'Finerra cache must be deleted');
+  assert(!afterRecovery.cacheKeys.includes('finerra-precache-v2-' + url), 'Finerra cache must be deleted');
   assert(afterRecovery.cacheKeys.includes('gimme-cache-v1'), 'Sibling cache must be preserved');
   assert(afterRecovery.cacheKeys.includes('sibling-finerra-notes'), 'Sibling cache containing finerra substring must be preserved');
   assert.equal(afterRecovery.gimmeTheme, 'dark');
@@ -739,6 +743,7 @@ try {
   mark('fs-readback-verification-failure-caught');
   await fsPage.evaluate(() => { window.__fileTest.corruptReadback = false; window.__fileTest.saveTarget = 'recovered-fs.json'; });
   await fsPage.getByRole('button', { name: 'Save recovery to new file', exact: true }).click();
+  await openSavedRecovery(fsPage);
   await fsPage.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
   const rescuedRaw = await disk(fsPage, 'recovered-fs.json');
   await fsPage.evaluate(() => { window.__fileTest.permission = 'prompt'; window.__fileTest.requestPermissionResult = 'denied'; });

@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright-core';
@@ -116,7 +117,7 @@ try {
           }
           await settingKeyboard(page,width,height);
           await page.keyboard.press('Control+s');
-          await page.reload();await page.getByRole('heading',{name:'Read-only demo',exact:true}).waitFor();
+          await reloadAndOpenFile(page);await page.getByRole('heading',{name:'Read-only demo',exact:true}).waitFor();
           assert.equal(await kv(page,journal),undefined,'Read-only demo must not write an emergency document');
           await page.getByRole('button',{name:'Exit demo',exact:true}).click();await page.getByRole('button',{name:'Try demo',exact:true}).waitFor();
           assert.equal(await page.getByRole('button',{name:'Open existing file',exact:true}).isDisabled(),!native);
@@ -130,7 +131,7 @@ try {
       const {context,page}=await setup(browser,390,568,'dark');
       try {
         const record={data:fixture,fileName:'compat-recovery.json',isDirty:true,lastSavedAt:'2026-12-29T00:00:00Z'};
-        await kv(page,journal,record);await page.reload();
+        await kv(page,journal,record);await reloadAndOpenFile(page);
         await page.getByRole('heading',{name:'Recovery copy',exact:true}).waitFor();
         assert.equal(await page.getByRole('heading',{name:'Overview',exact:true}).count(),0);
         if(!nativeCapability)assert.equal(await page.getByRole('button',{name:'Save recovery to new file',exact:true}).count(),0);

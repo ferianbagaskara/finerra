@@ -15,6 +15,8 @@ This log records user-visible and maintenance changes, following the structure o
 - Reproducible local performance diagnostics, release checklist and automated version/lockfile/changelog consistency check.
 
 ### Changed
+- Use one portable relative-base build at root or a project prefix. Remove PWA installation and offline caching with a scoped legacy-worker retirement endpoint that preserves files, settings and sibling apps.
+- Reduce normal welcome to Open existing file, Create new file and Try demo; actual unsaved/legacy data uses a separate, non-editing safety handoff with explicit acknowledgment and existing safe recovery protections.
 - Keep the Erra shell while labelling compact-screen primary tasks, placing first-account and first-plan actions in context, and clarifying current-file handoff and actual balance recency.
 - Use readable body-size explanations/errors, truthful recovery-save wording, read-only demo guidance and clearer purchase-cost terms in English and Bahasa Indonesia; full monetary summaries wrap instead of clipping.
 - Both navigation docks cap visible slots at four: Overview, Wealth, Self-Debt and More; overflow remains keyboard-accessible with an active marker.

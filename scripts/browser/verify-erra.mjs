@@ -1,3 +1,4 @@
+import { reloadAndOpenFile } from './browser-file-helpers.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -7,8 +8,10 @@ import { installFileHarness, openFile, disk } from './browser-file-helpers.mjs';
 const executablePath = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean).find(existsSync);
 const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), headless: true });
 const host = '127.0.0.1';
-let server = await preview({ preview: { host, port: 0 } });
+let server = await preview({ base: '/finerra/', preview: { host, port: 0 } });
 let url = server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g, '');
+// Exercise the historical Pages mount explicitly; strict root/prefix asset
+// validation is owned by verify-portable-boot, independent of Vite fallback.
 assert(url.endsWith('/finerra/'));
 const builtHtml=readFileSync(new URL('../../dist/index.html',import.meta.url),'utf8');
 assert(builtHtml.indexOf('Content-Security-Policy')>=0 && builtHtml.indexOf('Content-Security-Policy')<builtHtml.indexOf('theme-init.js'), 'Prepaint script must execute after CSP declaration');
@@ -131,14 +134,14 @@ try {
   // Optional actual public-main upgrade on the same origin and OPFS handle.
   if(process.env.FINERRA_PRE_ERRA_DIST) {
     const port=server.httpServer.address().port; await server.close();
-    server=await preview({build:{outDir:process.env.FINERRA_PRE_ERRA_DIST},preview:{host,port,strictPort:true}});url=server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g,'');
+    server=await preview({ base: '/finerra/',build:{outDir:process.env.FINERRA_PRE_ERRA_DIST},preview:{host,port,strictPort:true}});url=server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g,'');
     const {context,page}=await makeContext({colorScheme:'light'});await page.goto(url);await welcome(page);
     await page.getByRole('button',{name:'Open settings'}).click();await page.getByRole('button',{name:'Dark',exact:true}).click();await page.keyboard.press('Escape');
     const priorFixture={...fixture,accounts:[{id:'erra-cash',name:'Synthetic upgrade cash',tier:'full_liquid',createdAt:'2026-12-01'}],snapshots:[{id:'erra-snapshot',accountId:'erra-cash',date:'2026-12-28',balance:123456.78,note:'Keep this synthetic history'}]};
     await openFile(page,priorFixture,'erra-upgrade.json');await page.getByRole('button',{name:'Wealth',exact:true}).click();await page.getByRole('heading',{name:'Wealth',exact:true}).waitFor();
     const raw=await disk(page,'erra-upgrade.json');await page.evaluate(()=>{localStorage.setItem('sibling-storage','keep');sessionStorage.setItem('sibling-session','keep');});
-    await server.close();server=await preview({preview:{host,port,strictPort:true}});url=server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g,'');
-    await page.reload();await assertTheme(page,'dark');const reconnect=page.getByRole('button',{name:'Continue with this file',exact:true});if(await reconnect.isVisible()) await reconnect.click();
+    await server.close();server=await preview({ base: '/finerra/',preview:{host,port,strictPort:true}});url=server.resolvedUrls.local[0].replace(/\x1B\[[0-9;]*m/g,'');
+    await reloadAndOpenFile(page);await assertTheme(page,'dark');const reconnect=page.getByRole('button',{name:'Continue with this file',exact:true});if(await reconnect.isVisible()) await reconnect.click();
     await page.getByRole('heading',{name:'Wealth',exact:true}).waitFor();await page.getByRole('button',{name:'Synthetic upgrade cash',exact:true}).waitFor();assert.equal(await disk(page,'erra-upgrade.json'),raw);assert.equal(await page.evaluate(()=>window.__writes),0);assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('sibling-storage'),sessionStorage.getItem('sibling-session')]),['keep','keep']);
     await context.close();pass('actual prior public-main build, same-origin file/theme/navigation/sibling state preserved');
   } else console.log('NOT RUN: optional actual prior build (set FINERRA_PRE_ERRA_DIST).');

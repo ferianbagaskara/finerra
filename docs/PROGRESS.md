@@ -1,9 +1,9 @@
 # Finerra — Build Progress
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 30 — Discoverable everyday tasks
+**Current Phase:** Phase 31 — Portable three-action welcome
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
-**Last Updated:** 2026-12-30
+**Last Updated:** 2026-12-31
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine** — Vite 6 + React 19 + TS + Tailwind v4 (`base: '/finerra/'`) + Vitest + core deps (`zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`); `src/engine/{types,dates,schema,wealth,selfDebt}.ts` w/ EOM/leap clamping, `schemaVersion: 1`, carryover, MoM `%`, 30-day maturity, unrounded self-debt burn & trends + tests.
 - [x] **Phase 2: Client-Side File Lifecycle & Store** — `src/storage/{fileSystem,fallback,conflictGuard,csvExport}.ts` + `src/store/useFinerraStore.ts` (File System Access API, `idb-keyval`, fallback copy, jitter-free conflict guard, CSV exports).
@@ -73,7 +73,7 @@
 - [x] **Phase 27: Accessible first use** — Native labelled disclosures and skip, stable truthful file feedback, localized financial errors and focus-safe history confirmation, genuine empty Overview guidance, rem/short-screen reflow. Additive offline accessibility gate and optional external axe audit. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - [x] **Phase 28: Self-Plan** — standalone plans, format-v2 explicit first edit, atomic conversion, retained original plan provenance, read-only sample, More navigation, localized forms and production regression gate. Actual math and file-only invariants unchanged.
 - [x] **Phase 29: Readable finance views** — Native chart-value disclosures for exact plotted display values, privacy-safe unmounting, 14px task-critical/error help, full-value KPI wrapping, clear EN/ID recovery and useful-life terms, read-only demo copy. Production regression coverage added; no storage/math/schema/dependency changes. - [x] **Phase 30: Task-first refinement** — Labelled compact-page actions, contextual empty plans/accounts, direct Wealth account access, accurate file handoff guidance, local single-key shortcut preference and high-contrast state cues. Same layout tokens and file-only invariants. See ACCESSIBILITY.
-## Previous file-only verification snapshot
 - Typecheck/lint pass; no schema, math, dependency or CSP changes. `npm test`: 162 tests in 20 files. Production browser verification: 16 existing groups + 12 UX groups + 6 file-only groups, including 12 EN/ID × light/dark × 320/390/1440 configurations. Exact previous-build upgrade passes; page errors, CSP violations and external requests are empty.
 - Actual previous-build tree `090137128c7ea57c1edbbf03a342341661fe8cc6` -> current same-origin build: old browser edit retained, exact raw recovery download, verified new file, original/previous raw records retained.
 - `npm audit --omit=dev`: 0 vulnerabilities. Browser tests use synthetic data and persistable OPFS handles instead of native OS picker UI. Physical devices, Safari/Firefox editing, cloud sync and OS picker prompts are not exercised.
+- [x] **Phase 31: Portable welcome and no PWA** — Relative production assets, no install/offline manifest/plugin, permanent scoped retirement worker, separate actual-unsaved-data handoff, preserved raw guards, three normal actions. Root/prefix and exact previous installed-worker regression added; see PORTABLE_DEPLOYMENT.
